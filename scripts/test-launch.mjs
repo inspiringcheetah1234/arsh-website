@@ -51,7 +51,7 @@ try {
 
   // ---- /api/launch + admin settings
   let l = await json('/api/launch');
-  ok('launch: defaults to 15 December 2026, 00:00 Pakistan time', l.r.status === 200 && l.b.launchAt === '2026-12-14T19:00:00.000Z' && typeof l.b.now === 'number', JSON.stringify(l.b));
+  ok('launch: defaults to 20 December 2026, 00:00 Pakistan time', l.r.status === 200 && l.b.launchAt === '2026-12-19T19:00:00.000Z' && typeof l.b.now === 'number', JSON.stringify(l.b));
   const login = await json('/api/admin/login', { method: 'POST', body: JSON.stringify({ email: 'owner@test.local', password: 'first-password-123' }) });
   const adminCookie = (login.r.headers.get('set-cookie') || '').split(';')[0];
   ok('owner from env can sign in', login.r.status === 200 && adminCookie.startsWith('arsh_admin='), login.r.status);
