@@ -34,3 +34,13 @@ export async function resetWaitlistFromEnv() {
   console.warn(`[bootstrap] waitlist reset (${deleted} entries removed)`);
   return 'reset';
 }
+
+// One-time move of early access from 15 to 20 December 2026: the admin had saved the old date, which overrides
+// the code default. Only rewrites that exact old value, so any other date set in the admin is left alone.
+export async function moveLaunchDate() {
+  const row = await one("SELECT value FROM settings WHERE key = 'launchAt'");
+  if (!row || row.value !== '2026-12-14T19:00:00.000Z') return null;
+  await q("UPDATE settings SET value = $1::jsonb WHERE key = 'launchAt'", [JSON.stringify('2026-12-19T19:00:00.000Z')]);
+  console.warn('[bootstrap] launch date moved to 20 December 2026');
+  return 'moved';
+}
