@@ -77,3 +77,14 @@ export async function seedCollection({ force = false } = {}) {
   console.warn(`[bootstrap] Comet 001 collection: ${added} pieces added`);
   return added;
 }
+
+// Cache-busts replaced cutouts: /assets is cached for a week, so a fixed image needs a new URL. Only touches a piece
+// still pointing at that same file (an image the owner uploaded in the admin is left alone). Bump the version when a
+// cutout file is replaced again.
+const CUTOUT_VERSIONS = { araz: 3 };
+export async function refreshCutouts() {
+  for (const [slug, v] of Object.entries(CUTOUT_VERSIONS)) {
+    const base = `/assets/catalogue/${slug}.webp`;
+    await q("UPDATE products SET image = $1 WHERE slug = $2 AND (image = $3 OR image LIKE $3 || '?v=%') AND image <> $1", [`${base}?v=${v}`, slug, base]);
+  }
+}

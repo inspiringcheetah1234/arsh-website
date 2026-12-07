@@ -61,7 +61,7 @@ export function db() {
       const schema = await readFile(join(ROOT, 'server', 'schema.sql'), 'utf8');
       await conn.exec(schema);
       ready = Promise.resolve(conn); // the owner sync below queries through db(), so it must see the finished connection
-      try { const { syncOwnerFromEnv, resetWaitlistFromEnv, moveLaunchDate, seedCollection } = await import('./bootstrap.js'); await syncOwnerFromEnv(); await resetWaitlistFromEnv(); await moveLaunchDate(); await seedCollection(); } catch (err) { console.error('[bootstrap]', err.message); }
+      try { const { syncOwnerFromEnv, resetWaitlistFromEnv, moveLaunchDate, seedCollection, refreshCutouts } = await import('./bootstrap.js'); await syncOwnerFromEnv(); await resetWaitlistFromEnv(); await moveLaunchDate(); await seedCollection(); await refreshCutouts(); } catch (err) { console.error('[bootstrap]', err.message); }
       return conn;
     })().catch((err) => { ready = null; throw err; });
   }
