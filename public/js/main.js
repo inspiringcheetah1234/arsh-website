@@ -216,14 +216,14 @@ function initDetail({ catalogue, copy, scroll, access, drawer }) {
       el.wash.textContent = item.meta?.wash || '—';
       el.edition.textContent = item.editionSize ? `${copy.catalogue.editionOf} ${item.editionSize}` : '—';
       const canBuy = catalogue.shopOpen && item.variants?.some((v) => v.available);
-      el.price.hidden = !(catalogue.showPrices && item.price != null);
-      el.price.textContent = item.price != null ? money(item.price, catalogue.currency) : '';
-      el.sizesWrap.hidden = !catalogue.shopOpen || !item.variants?.length;
+      el.price.hidden = !(catalogue.showPrices && (item.price != null || item.priceSoon));
+      el.price.textContent = item.price != null ? money(item.price, catalogue.currency) : item.priceSoon ? copy.catalogue.priceSoon : '';
+      el.sizesWrap.hidden = !catalogue.shopOpen || !item.variants?.length || item.priceSoon;
       el.add.hidden = !canBuy;
       el.request.hidden = canBuy || catalogue.locked;
       el.lock.hidden = !catalogue.locked;
       if (catalogue.locked) $('#lock-status').textContent = '';
-      el.request.textContent = catalogue.shopOpen ? copy.catalogue.soldOutRequest : copy.catalogue.request;
+      el.request.textContent = !catalogue.shopOpen ? copy.catalogue.request : item.priceSoon ? copy.catalogue.priceSoonRequest : copy.catalogue.soldOutRequest;
       el.status.textContent = '';
       if (catalogue.shopOpen) renderSizes(item);
       scroll.stop();

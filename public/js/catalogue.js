@@ -66,6 +66,7 @@ export class Catalogue {
   metaText(item) {
     const parts = [item.meta?.fit, item.meta?.wash].filter(Boolean);
     if (this.data.showPrices && item.price != null) parts.push(this.price(item.price));
+    else if (this.data.showPrices && item.priceSoon) parts.push(this.copy.catalogue.priceSoon);
     return parts.join(' — ');
   }
 

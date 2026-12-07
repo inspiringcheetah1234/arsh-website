@@ -160,6 +160,20 @@ ul, ol { padding: 0; list-style: none; }
 .manifesto__line .w { display: inline-block; opacity: 0.14; transition: opacity 0.2s linear; margin-right: 0.18em; }
 .manifesto__line .w:last-child { margin-right: 0; }
 
+/* ---------------------------------------------------------------- Lookbook: editorial photos, two to three columns */
+.lookbook { background: var(--cream); color: var(--blue); padding: 7rem var(--gutter) 6rem; }
+.lookbook__head { margin-bottom: 3rem; }
+.lookbook__title { font-size: clamp(3.5rem, 11vw, 10rem); line-height: 0.9; }
+.lookbook__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(0.75rem, 1.6vw, 1.5rem); align-items: start; }
+.lookbook__item { margin: 0; overflow: hidden; background: #E9DED2; }
+.lookbook__item--wide { grid-column: span 2; }
+.lookbook__item img { display: block; width: 100%; height: auto; }
+@media (max-width: 760px) {
+  .lookbook { padding: 5rem var(--gutter) 4rem; }
+  .lookbook__grid { grid-template-columns: 1fr 1fr; }
+  .lookbook__item--wide { grid-column: 1 / -1; }
+}
+
 /* ---------------------------------------------------------------- Catalogue */
 .catalogue { position: relative; height: var(--cat-h, 900vh); background: var(--cream); color: var(--ink); }
 .catalogue__stage {

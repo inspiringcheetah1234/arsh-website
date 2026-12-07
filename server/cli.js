@@ -1,6 +1,7 @@
 // Maintenance CLI.
 //   node server/cli.js migrate                         create/upgrade tables
 //   node server/cli.js seed                            load the placeholder catalogue (only if there are no products)
+//   node server/cli.js collection                      add the Comet 001 pieces (what Vercel does by itself) and retire placeholders
 //   node server/cli.js admin:create <email> [name] [--owner]   prompts for a password (or ADMIN_PASSWORD env)
 import './env.js';
 import { readFile } from 'node:fs/promises';
@@ -34,6 +35,7 @@ export async function seedCatalogue() {
 async function main() {
   await db();
   if (cmd === 'migrate') { console.log('schema up to date'); return; }
+  if (cmd === 'collection') { const { seedCollection } = await import('./bootstrap.js'); console.log('collection:', await seedCollection({ force: true })); return; }
   if (cmd === 'seed') { console.log(`seeded ${await seedCatalogue()} products`); return; }
   if (cmd === 'admin:create') {
     const [email, ...rest] = args.filter((a) => !a.startsWith('--'));
@@ -51,7 +53,7 @@ async function main() {
     console.log(`admin ${email} saved`);
     return;
   }
-  console.log('commands: migrate | seed | admin:create <email> [name] [--owner]');
+  console.log('commands: migrate | seed | collection | admin:create <email> [name] [--owner]');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

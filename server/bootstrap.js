@@ -44,3 +44,36 @@ export async function moveLaunchDate() {
   console.warn('[bootstrap] launch date moved to 20 December 2026');
   return 'moved';
 }
+
+// Comet 001: adds the seven real pieces (cutout, gallery, sizes 24–36) once, and retires the placeholder lineup.
+// Runs by itself on Vercel; locally run `node server/cli.js collection`. Prices and stock start at 0, so each piece
+// shows "Price soon" and cannot be ordered until the owner sets them in the admin. Never runs twice, so a piece the
+// owner deletes later stays deleted.
+const COLLECTION_TOKEN = 'comet-001';
+export async function seedCollection({ force = false } = {}) {
+  if (!force && !process.env.VERCEL) return null;
+  const done = await one("SELECT value FROM settings WHERE key = 'collectionSeeded'");
+  if (done && done.value === COLLECTION_TOKEN) return 'already';
+  const { readFile } = await import('node:fs/promises');
+  const { createProduct } = await import('./products.js');
+  const data = JSON.parse(await readFile(new URL('./seed/collection.json', import.meta.url), 'utf8'));
+  let added = 0;
+  for (const [i, it] of data.items.entries()) {
+    if (await one('SELECT id FROM products WHERE slug = $1', [it.slug])) continue;
+    try {
+      const id = await createProduct({
+        name: it.name, slug: it.slug, article: it.article, description: '', fit: it.fit, wash: it.wash, fabric: '',
+        price: 0, edition_size: 25, image: it.image, status: 'active', sort: i,
+        variants: ['24', '26', '28', '30', '32', '34', '36'].map((size) => ({ size, stock: 0 })),
+      });
+      for (const [n, g] of it.gallery.entries()) {
+        await q('INSERT INTO product_images (product_id, url, alt, width, height, sort) VALUES ($1, $2, $3, $4, $5, $6)', [id, g.url, g.alt, g.width, g.height, n]);
+      }
+      added++;
+    } catch (err) { console.warn(`[bootstrap] ${it.slug} not added: ${err.message}`); }
+  }
+  await q("UPDATE products SET status = 'archived' WHERE slug LIKE 'placeholder-%' AND status <> 'archived'");
+  await q("INSERT INTO settings (key, value) VALUES ('collectionSeeded', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(COLLECTION_TOKEN)]);
+  console.warn(`[bootstrap] Comet 001 collection: ${added} pieces added`);
+  return added;
+}

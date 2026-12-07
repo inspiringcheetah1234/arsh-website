@@ -22,10 +22,11 @@ export async function listProducts({ includeAll = false } = {}) {
 export function publicProduct(p) {
   return {
     id: p.id, slug: p.slug, article: p.article, name: p.name, description: p.description,
-    meta: { fit: p.fit, wash: p.wash, fabric: p.fabric }, image: p.image, price: p.price,
+    meta: { fit: p.fit, wash: p.wash, fabric: p.fabric }, image: p.image, price: p.price > 0 ? p.price : null,
+    priceSoon: !(p.price > 0), // no price set yet in the admin: shown as "Price soon" and not orderable
     editionSize: p.edition_size,
     gallery: p.images.map((i) => ({ url: i.url, alt: i.alt, width: i.width, height: i.height })),
-    variants: p.variants.map((v) => ({ id: v.id, size: v.size, available: v.stock > 0, low: v.stock > 0 && v.stock <= 2 })),
+    variants: p.variants.map((v) => ({ id: v.id, size: v.size, available: p.price > 0 && v.stock > 0, low: p.price > 0 && v.stock > 0 && v.stock <= 2 })),
   };
 }
 

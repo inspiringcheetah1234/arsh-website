@@ -43,7 +43,7 @@
     "sizeGuideNote": "Measurements to follow.",
     "request": "Request access",
     "close": "Close",
-    "collection": "Collection 01",
+    "collection": "Comet 001",
     "detailEdition": "Edition",
     "editionOf": "Numbered, of",
     "size": "Size",
@@ -51,6 +51,8 @@
     "chooseSize": "Choose a size.",
     "soldOut": "Sold out",
     "soldOutRequest": "Sold out — request access",
+    "priceSoon": "Price soon",
+    "priceSoonRequest": "Price soon — join the waitlist",
     "lowStock": "Only a few left in this size.",
     "care": "Wash inside out in cold water. Let it fade.",
     "lockPrice": "Price locked",
@@ -61,6 +63,10 @@
     "lockChecking": "Checking",
     "lockInvalid": "Please enter a valid email address.",
     "lockDone": "Unlocked. Welcome back."
+  },
+  "lookbook": {
+    "eyebrow": "Lookbook",
+    "title": "Comet 001"
   },
   "box": {
     "eyebrow": "The box",

@@ -56,6 +56,7 @@ export async function createOrder(body, settings) {
         FROM variants v JOIN products p ON p.id = v.product_id
         WHERE v.id = $1 AND p.status = 'active' FOR UPDATE OF v`, [variantId])).rows[0];
       if (!row) throw bad('An item in your bag is no longer available', { variantId });
+      if (!(row.price > 0)) throw bad(`${row.name} is not on sale yet`, { variantId });
       if (row.stock < qty) {
         throw new HttpError(409, row.stock === 0 ? `${row.name} in size ${row.size} has just sold out` : `Only ${row.stock} left of ${row.name} in size ${row.size}`, { variantId, available: row.stock });
       }

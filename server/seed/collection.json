@@ -1,0 +1,382 @@
+{
+ "_note": "Comet 001 \u2014 the first collection. Added once to the live database by server/bootstrap.js (seedCollection). Prices and stock are set in the admin; a piece with price 0 shows \"Price soon\" and cannot be ordered. Fit and wash are first guesses from the photos: correct them in the admin.",
+ "collection": "Comet 001",
+ "items": [
+  {
+   "slug": "andromeda",
+   "name": "Andromeda",
+   "article": "C01",
+   "fit": "Barrel",
+   "wash": "Black",
+   "image": "/assets/catalogue/andromeda.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/andromeda/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 1"
+    },
+    {
+     "url": "/assets/products/andromeda/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 2"
+    },
+    {
+     "url": "/assets/products/andromeda/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 3"
+    },
+    {
+     "url": "/assets/products/andromeda/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 4"
+    },
+    {
+     "url": "/assets/products/andromeda/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 5"
+    },
+    {
+     "url": "/assets/products/andromeda/06.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 6"
+    },
+    {
+     "url": "/assets/products/andromeda/07.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 7"
+    },
+    {
+     "url": "/assets/products/andromeda/08.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 8"
+    },
+    {
+     "url": "/assets/products/andromeda/09.webp",
+     "width": 1067,
+     "height": 1600,
+     "alt": "Andromeda, photo 9"
+    },
+    {
+     "url": "/assets/products/andromeda/10.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Andromeda, photo 10"
+    }
+   ]
+  },
+  {
+   "slug": "araz",
+   "name": "Araz",
+   "article": "C02",
+   "fit": "Flare",
+   "wash": "Light blue",
+   "image": "/assets/catalogue/araz.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/araz/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Araz, photo 1"
+    },
+    {
+     "url": "/assets/products/araz/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Araz, photo 2"
+    },
+    {
+     "url": "/assets/products/araz/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Araz, photo 3"
+    },
+    {
+     "url": "/assets/products/araz/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Araz, photo 4"
+    },
+    {
+     "url": "/assets/products/araz/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Araz, photo 5"
+    }
+   ]
+  },
+  {
+   "slug": "hiraeth",
+   "name": "Hiraeth",
+   "article": "C03",
+   "fit": "Flare",
+   "wash": "Grey",
+   "image": "/assets/catalogue/hiraeth.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/hiraeth/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 1"
+    },
+    {
+     "url": "/assets/products/hiraeth/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 2"
+    },
+    {
+     "url": "/assets/products/hiraeth/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 3"
+    },
+    {
+     "url": "/assets/products/hiraeth/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 4"
+    },
+    {
+     "url": "/assets/products/hiraeth/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 5"
+    },
+    {
+     "url": "/assets/products/hiraeth/06.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 6"
+    },
+    {
+     "url": "/assets/products/hiraeth/07.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Hiraeth, photo 7"
+    }
+   ]
+  },
+  {
+   "slug": "mehr",
+   "name": "Mehr",
+   "article": "C04",
+   "fit": "Wide",
+   "wash": "Plum",
+   "image": "/assets/catalogue/mehr.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/mehr/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Mehr, photo 1"
+    },
+    {
+     "url": "/assets/products/mehr/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Mehr, photo 2"
+    },
+    {
+     "url": "/assets/products/mehr/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Mehr, photo 3"
+    },
+    {
+     "url": "/assets/products/mehr/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Mehr, photo 4"
+    },
+    {
+     "url": "/assets/products/mehr/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Mehr, photo 5"
+    }
+   ]
+  },
+  {
+   "slug": "saudade",
+   "name": "Saudade",
+   "article": "C05",
+   "fit": "Wide",
+   "wash": "Grey",
+   "image": "/assets/catalogue/saudade.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/saudade/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 1"
+    },
+    {
+     "url": "/assets/products/saudade/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 2"
+    },
+    {
+     "url": "/assets/products/saudade/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 3"
+    },
+    {
+     "url": "/assets/products/saudade/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 4"
+    },
+    {
+     "url": "/assets/products/saudade/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 5"
+    },
+    {
+     "url": "/assets/products/saudade/06.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 6"
+    },
+    {
+     "url": "/assets/products/saudade/07.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 7"
+    },
+    {
+     "url": "/assets/products/saudade/08.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 8"
+    },
+    {
+     "url": "/assets/products/saudade/09.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 9"
+    },
+    {
+     "url": "/assets/products/saudade/10.webp",
+     "width": 1281,
+     "height": 1600,
+     "alt": "Saudade, photo 10"
+    },
+    {
+     "url": "/assets/products/saudade/11.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 11"
+    },
+    {
+     "url": "/assets/products/saudade/12.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Saudade, photo 12"
+    }
+   ]
+  },
+  {
+   "slug": "wasl",
+   "name": "WASL",
+   "article": "C06",
+   "fit": "Wide",
+   "wash": "Indigo",
+   "image": "/assets/catalogue/wasl.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/wasl/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 1"
+    },
+    {
+     "url": "/assets/products/wasl/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 2"
+    },
+    {
+     "url": "/assets/products/wasl/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 3"
+    },
+    {
+     "url": "/assets/products/wasl/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 4"
+    },
+    {
+     "url": "/assets/products/wasl/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 5"
+    },
+    {
+     "url": "/assets/products/wasl/06.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 6"
+    },
+    {
+     "url": "/assets/products/wasl/07.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "WASL, photo 7"
+    }
+   ]
+  },
+  {
+   "slug": "wabi-sabi",
+   "name": "Wabi Sabi",
+   "article": "C07",
+   "fit": "Straight",
+   "wash": "Dark indigo",
+   "image": "/assets/catalogue/wabi-sabi.webp",
+   "gallery": [
+    {
+     "url": "/assets/products/wabi-sabi/01.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Wabi Sabi, photo 1"
+    },
+    {
+     "url": "/assets/products/wabi-sabi/02.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Wabi Sabi, photo 2"
+    },
+    {
+     "url": "/assets/products/wabi-sabi/03.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Wabi Sabi, photo 3"
+    },
+    {
+     "url": "/assets/products/wabi-sabi/04.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Wabi Sabi, photo 4"
+    },
+    {
+     "url": "/assets/products/wabi-sabi/05.webp",
+     "width": 1280,
+     "height": 1600,
+     "alt": "Wabi Sabi, photo 5"
+    }
+   ]
+  }
+ ]
+}

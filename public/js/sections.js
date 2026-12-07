@@ -135,7 +135,7 @@ function socialLink(url, label) {
 }
 
 export function initReveals() {
-  const els = $$('.founder__text > *, .founder__portrait, .access__inner > *, .box__intro');
+  const els = $$('.founder__text > *, .founder__portrait, .access__inner > *, .box__intro, .lookbook__head, .lookbook__item');
   els.forEach((el) => el.classList.add('reveal'));
   const io = new IntersectionObserver((entries) => entries.forEach((e) => {
     if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
