@@ -131,6 +131,25 @@ function initDetail({ catalogue, copy, scroll, access, drawer }) {
   let returnTo = null;
   let current = null;
   let chosen = null;
+  let shots = [];
+  let at = 0;
+  let showShot = () => {};
+  const step = (d) => { if (shots.length > 1) showShot((at + d + shots.length) % shots.length); };
+  $('#detail-prev').addEventListener('click', () => step(-1));
+  $('#detail-next').addEventListener('click', () => step(1));
+  dlg.addEventListener('keydown', (e) => {
+    if (e.target.closest?.('input, textarea, select')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  });
+  // Swipe the main photo on touch screens.
+  let touchX = null;
+  el.img.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  el.img.addEventListener('touchend', (e) => {
+    if (touchX == null) return;
+    const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+    if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+  });
 
   const close = () => dlg.close();
   $('#detail-close').addEventListener('click', close);
@@ -186,12 +205,19 @@ function initDetail({ catalogue, copy, scroll, access, drawer }) {
       const item = catalogue.items[i];
       current = item;
       returnTo = from;
-      const shots = [{ url: item.image, alt: `${item.name}, full-length view`, cutout: true }, ...(item.gallery || []).map((g, n) => ({ url: g.url, alt: g.alt || `${item.name}, photo ${n + 2}` }))];
-      const show = (shot) => {
+      shots = [{ url: item.image, alt: `${item.name}, full-length view`, cutout: true }, ...(item.gallery || []).map((g, n) => ({ url: g.url, alt: g.alt || `${item.name}, photo ${n + 2}` }))];
+      const show = (shot) => showShot(shots.indexOf(shot));
+      showShot = (n) => {
+        at = n;
+        const shot = shots[n];
         el.img.src = shot.url;
         el.img.alt = shot.alt;
         el.img.classList.toggle('is-photo', !shot.cutout);
-        el.thumbs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.url === shot.url)));
+        el.thumbs.querySelectorAll('button').forEach((b, k) => {
+          b.setAttribute('aria-pressed', String(k === n));
+          if (k === n) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+        $('#detail-count').textContent = `${n + 1} / ${shots.length}`;
       };
       el.thumbs.replaceChildren(...shots.map((shot, n) => {
         const li = document.createElement('li');
@@ -207,6 +233,7 @@ function initDetail({ catalogue, copy, scroll, access, drawer }) {
         return li;
       }));
       el.thumbs.hidden = shots.length < 2;
+      for (const id of ['#detail-prev', '#detail-next', '#detail-count']) $(id).hidden = shots.length < 2;
       show(shots[0]);
       el.index.textContent = `No. ${String(i + 1).padStart(2, '0')} / ${String(catalogue.items.length).padStart(2, '0')}${item.article ? ` — ${item.article}` : ''}`;
       el.name.textContent = item.name;
