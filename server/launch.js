@@ -11,11 +11,23 @@ import { one } from './db.js';
 export const PHASES = ['waitlist', 'early', 'open'];
 export const PREVIEW_COOKIE = 'arsh_preview';
 export const EARLY_COOKIE = 'arsh_early';
+export const TEST_COOKIE = 'arsh_test';
+// Test mode (www.arsh.ltd/test, admin sign-in required): the whole site, every piece orderable at its price or TEST_PRICE,
+// orders saved as tests that never touch stock.
+export const TEST_PRICE = 1000;
 export const phaseOf = (settings) => (PHASES.includes(settings.launchPhase) ? settings.launchPhase : 'waitlist');
 
 const secret = () => process.env.SESSION_SECRET || 'dev-only-session-secret-change-me-0000000000';
 const sig = (email) => createHmac('sha256', secret()).update(`early:${email}`).digest('base64url').slice(0, 32);
 export const earlyCookieValue = (email) => `${Buffer.from(email).toString('base64url')}.${sig(email)}`;
+const testSig = (id) => createHmac('sha256', secret()).update(`test:${id}`).digest('base64url').slice(0, 32);
+export const testCookieValue = (adminId) => `${adminId}.${testSig(adminId)}`;
+function testCookieOk(value) {
+  const [id, s] = String(value || '').split('.');
+  if (!id || !s) return false;
+  const want = Buffer.from(testSig(id)), got = Buffer.from(s);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
 function earlyCookieOk(value) {
   const [b, s] = String(value || '').split('.');
   if (!b || !s) return false;
@@ -29,10 +41,11 @@ function earlyCookieOk(value) {
 export function viewerState(req, settings) {
   const phase = phaseOf(settings);
   const cookies = parseCookies(req);
-  const preview = Boolean(cookies[PREVIEW_COOKIE]);
+  const test = testCookieOk(cookies[TEST_COOKIE]);
+  const preview = Boolean(cookies[PREVIEW_COOKIE]) || test;
   const early = earlyCookieOk(cookies[EARLY_COOKIE]);
   const unlocked = phase === 'open' || preview || (phase === 'early' && early);
-  return { phase, preview, gated: phase === 'waitlist' && !preview, unlocked, locked: !unlocked, canBuy: Boolean(settings.shopOpen) && unlocked };
+  return { phase, preview, test, gated: phase === 'waitlist' && !preview, unlocked, locked: !unlocked, canBuy: test || (Boolean(settings.shopOpen) && unlocked) };
 }
 
 /** Waitlist members who joined before early access opened (and were not removed) get in. */

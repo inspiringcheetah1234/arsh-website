@@ -47,6 +47,7 @@ async function file(res, path) {
 await bootstrap();
 createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (path === '/test') { req.url = '/api/test' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''); return handle(req, res); }
   if (path === '/api' || path.startsWith('/api/')) return handle(req, res);
   const rw = REWRITES.find(([re]) => re.test(path));
   const candidates = rw ? [rw[1]] : path.endsWith('/') ? [path + 'index.html'] : [path, path + '.html'];

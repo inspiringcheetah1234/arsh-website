@@ -72,6 +72,7 @@ function renderLogin(error = '') {
     try {
       const r = await api('/api/admin/login', { method: 'POST', body: { email: form.email.value, password: form.password.value } });
       me = r.admin;
+      if (new URLSearchParams(location.search).get('next') === 'test') { location.href = '/test'; return; }
       document.querySelector('.login').remove();
       boot();
     } catch (x) { err.textContent = x.message; }
@@ -147,7 +148,10 @@ function launchCard(settings) {
       phase !== 'early' ? btn('Open early access', 'early', 'Open early access now? The whole website becomes visible; prices and buying stay locked except for waitlist members.', phase === 'waitlist') : null,
       phase !== 'open' ? btn('Open to everyone', 'open', 'Open the website to everyone now? Anyone will be able to see prices and order.', phase === 'early') : null,
       phase !== 'waitlist' ? btn('Back to waitlist only', 'waitlist', 'Hide the website again and send everyone to the waitlist page?') : null)
-      : h('p', { class: 'muted', style: 'margin-top:1rem' }, 'Only the owner can change this.'));
+      : h('p', { class: 'muted', style: 'margin-top:1rem' }, 'Only the owner can change this.'),
+    h('p', { class: 'muted', style: 'margin:1rem 0 0' }, 'Try the full shop and place test orders, whatever the status: ',
+      h('a', { href: '/test', target: '_blank', rel: 'noopener' }, 'open test mode'),
+      '. Test orders use no stock, stay out of sales figures and can be cleared on the Orders page.'));
 }
 
 async function viewDashboard() {
@@ -180,7 +184,7 @@ function ordersTable(orders) {
   return h('div', { class: 'table-wrap' }, h('table', {},
     h('thead', {}, h('tr', {}, h('th', {}, 'Order'), h('th', {}, 'Date'), h('th', {}, 'Customer'), h('th', {}, 'Pieces'), h('th', { class: 'num' }, 'Total'), h('th', {}, 'Status'), h('th', {}, 'Payment'))),
     h('tbody', {}, orders.map((o) => h('tr', { class: 'click', onclick: () => { location.hash = `#/orders/${o.id}`; } },
-      h('td', {}, h('a', { href: `#/orders/${o.id}` }, o.number)),
+      h('td', {}, h('a', { href: `#/orders/${o.id}` }, o.number), o.is_test ? [' ', pill('cancelled', 'Test')] : null),
       h('td', { class: 'muted' }, when(o.created_at)),
       h('td', {}, o.name),
       h('td', {}, `${o.registered} / ${o.units}`),
@@ -203,7 +207,11 @@ async function viewOrders(_, qs) {
   const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Filter by status' },
     ['', 'pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'].map((s) =>
       h('button', { type: 'button', 'aria-pressed': String(s === status), onclick: () => go({ status: s }) }, s || 'All')));
-  page('Orders', search, tabs, ordersTable(d.orders),
+  const clearTests = h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: async () => {
+    if (!confirm('Delete every test order? Real orders are not touched.')) return;
+    try { const r = await api('/api/admin/orders/clear-tests', { method: 'POST' }); toast(`${r.deleted} test order${r.deleted === 1 ? '' : 's'} deleted`); viewOrders(_, qs); } catch (err) { fail(err); }
+  } }, 'Delete test orders');
+  page('Orders', h('div', { class: 'row', style: 'gap:.5rem;flex-wrap:wrap' }, search, d.orders.some((o) => o.is_test) ? clearTests : null), tabs, ordersTable(d.orders),
     h('div', { class: 'row', style: 'margin-top:1rem' },
       pageNo > 1 ? h('button', { class: 'btn btn--ghost btn--sm', onclick: () => go({ page: pageNo - 1 }) }, 'Newer') : null,
       d.more ? h('button', { class: 'btn btn--ghost btn--sm', onclick: () => go({ page: pageNo + 1 }) }, 'Older') : null));

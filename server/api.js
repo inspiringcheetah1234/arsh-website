@@ -4,11 +4,11 @@ import { Router, HttpError, send, readBody, bad, str, int, EMAIL } from './http.
 import { all, one, q } from './db.js';
 import { requireAdmin, currentAdmin, verifyPassword, hashPassword, sessionCookie, clearCookie, throttle, clearThrottle } from './auth.js';
 import { getSettings, saveSettings, siteUrl, DEFAULTS } from './settings.js';
-import { PREVIEW_COOKIE, EARLY_COOKIE, PHASES, viewerState, earlyMember, earlyCookieValue } from './launch.js';
+import { PREVIEW_COOKIE, EARLY_COOKIE, TEST_COOKIE, TEST_PRICE, PHASES, viewerState, earlyMember, earlyCookieValue, testCookieValue } from './launch.js';
 import { timingSafeEqual } from 'node:crypto';
 import { runReminders } from './reminders.js';
 import { listProducts, publicProduct, createProduct, updateProduct } from './products.js';
-import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken } from './orders.js';
+import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken, deleteTestOrders } from './orders.js';
 import {
   createBatch, listBatches, batchPieces, batchSheet, batchCsv, publicPiece, adminPiece,
   assignPiece, unassignPiece, voidPiece, parseCode, qrSvg, pieceUrl, BATCH_SIZE,
@@ -26,20 +26,24 @@ r.get('/api/shop', async (req) => {
   const s = await getSettings();
   const v = viewerState(req, s);
   // Locked (waitlist / early access without a waitlist email): no prices leave the server.
-  const products = (await listProducts()).map(publicProduct).map((p) => (v.unlocked ? p : { ...p, price: null }));
+  let products = (await listProducts()).map(publicProduct).map((p) => (v.unlocked ? p : { ...p, price: null }));
+  // Test mode: every piece and size can be ordered; pieces without a price use the test price.
+  if (v.test) products = products.map((p) => ({ ...p, price: p.price ?? TEST_PRICE, priceSoon: false, variants: p.variants.map((x) => ({ ...x, available: true, low: false })) }));
   return {
-    __headers: { 'Cache-Control': 'no-store' }, phase: v.phase, locked: v.locked, shopOpen: v.canBuy, currency: s.currency, shippingFlat: s.shippingFlat, freeShippingOver: s.freeShippingOver,
+    __headers: { 'Cache-Control': 'no-store' }, phase: v.phase, locked: v.locked, test: v.test, shopOpen: v.canBuy, currency: s.currency, shippingFlat: s.shippingFlat, freeShippingOver: s.freeShippingOver,
     paymentMethods: s.paymentMethods, products,
   };
 });
 
 r.post('/api/orders', async (req) => {
   const settings = await getSettings();
-  if (!viewerState(req, settings).canBuy) throw new HttpError(403, 'Ordering is not open to you yet');
+  const v = viewerState(req, settings);
+  if (!v.canBuy) throw new HttpError(403, 'Ordering is not open to you yet');
   const base = siteUrl(settings, req);
-  const { order, items } = await createOrder(await readBody(req), settings);
-  await sendEmail(orderConfirmation(order, items, settings, base));
-  if (settings.notifyEmail) await sendEmail(newOrderAlert(order, settings.notifyEmail, base));
+  const { order, items } = await createOrder(await readBody(req), settings, { test: v.test });
+  const mark = (m) => (v.test ? { ...m, subject: `[TEST] ${m.subject}` } : m);
+  await sendEmail(mark(orderConfirmation(order, items, settings, base)));
+  if (settings.notifyEmail) await sendEmail(mark(newOrderAlert(order, settings.notifyEmail, base)));
   return { number: order.number, token: orderToken(order.number), total: order.total, paymentMethod: order.payment_method,
     bankDetails: order.payment_method === 'bank' ? settings.bankDetails : null };
 });
@@ -74,7 +78,7 @@ r.post('/api/access', joinHandler);
 r.get('/api/launch', async (req) => {
   const s = await getSettings();
   const v = viewerState(req, s);
-  return { __headers: { 'Cache-Control': 'no-store' }, launchAt: s.launchAt || null, now: Date.now(), phase: v.phase, gated: v.gated, locked: v.locked };
+  return { __headers: { 'Cache-Control': 'no-store' }, launchAt: s.launchAt || null, now: Date.now(), phase: v.phase, gated: v.gated, locked: v.locked, test: v.test };
 });
 
 // Early access: a waitlist member types their email and gets a cookie that unlocks prices and ordering.
@@ -103,6 +107,18 @@ r.get('/api/preview', async (req, { query }) => {
   if (want.length < 8 || got.length !== want.length || !timingSafeEqual(want, got)) throw new HttpError(404, 'Not found');
   const secure = process.env.VERCEL || process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return { __redirect: '/', __headers: { 'Set-Cookie': `${PREVIEW_COOKIE}=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}` } };
+});
+
+// Test mode: www.arsh.ltd/test. Signed-in admins get the whole site with test ordering; anyone else is sent to sign in first.
+// www.arsh.ltd/test?off=1 leaves test mode.
+r.get('/api/test', async (req, { query }) => {
+  const secure = process.env.VERCEL || process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  if (query.get('off')) {
+    return { __redirect: '/', __headers: { 'Set-Cookie': [`${TEST_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`, `${PREVIEW_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`] } };
+  }
+  const a = await currentAdmin(req);
+  if (!a) return { __redirect: '/admin/?next=test' };
+  return { __redirect: '/', __headers: { 'Set-Cookie': `${TEST_COOKIE}=${testCookieValue(a.id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secure}` } };
 });
 
 // Daily countdown reminders (Vercel Cron sends "Authorization: Bearer $CRON_SECRET").
@@ -140,6 +156,7 @@ r.get('/api/admin/dashboard', admin(async () => dashboard()));
 r.get('/api/admin/orders', admin(async (req, { query }) =>
   listOrders({ status: query.get('status'), search: query.get('q')?.trim(), page: Number(query.get('page')) || 1 })));
 r.get('/api/admin/orders/:id', admin(async (req, { params }) => adminOrder(int(params.id, { min: 1 }))));
+r.post('/api/admin/orders/clear-tests', admin(async () => ({ deleted: await deleteTestOrders() })));
 r.patch('/api/admin/orders/:id', admin(async (req, { params, admin: a }) => {
   const id = int(params.id, { min: 1 });
   const { before, changed } = await updateOrder(id, await readBody(req), a);

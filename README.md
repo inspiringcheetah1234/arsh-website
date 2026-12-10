@@ -84,6 +84,13 @@ Until the shop opens (Admin → Settings → "Shop open" off), and for anything 
 - **Data bank.** Settings → Data bank email: each new signup is copied there, and Admin → Waitlist → "Email list to data bank" sends the whole list as a CSV.
 - **Admin password reset.** Change `ADMIN_PASSWORD` in the environment and redeploy.
 
+### Test mode
+
+`www.arsh.ltd/test` opens the full shop for testing, whatever the website status. It asks for an admin sign-in first.
+In test mode every piece can be ordered (pieces without a price use PKR 1,000), orders are numbered `TEST-…`, use no
+stock and are left out of sales figures. A red strip at the bottom says so. Clear them with **Delete test orders** on
+the Orders page. `www.arsh.ltd/test?off=1` (or the link in the strip) leaves test mode.
+
 ## Team page
 
 `/team` puts every person on one page: a reel you scroll through sideways, one card each (portrait, name, role, "Part of the company since", specialisation, stitch colour), then an "All of us" grid. Clicking someone in the grid jumps to their card, and the arrow keys step through the reel. With reduced motion it becomes a plain swipeable strip.

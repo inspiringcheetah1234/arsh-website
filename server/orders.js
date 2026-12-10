@@ -2,6 +2,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { all, one, tx } from './db.js';
+import { TEST_PRICE } from './launch.js';
 import { bad, notFound, HttpError, str, int, EMAIL } from './http.js';
 import { unassignPiece, serial, pieceUrl } from './pieces.js';
 
@@ -16,8 +17,8 @@ const tokenOk = (number, t) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
-export async function createOrder(body, settings) {
-  if (!settings.shopOpen) throw bad('The shop is not open yet');
+export async function createOrder(body, settings, { test = false } = {}) {
+  if (!settings.shopOpen && !test) throw bad('The shop is not open yet');
   const c = body.customer || {};
   const name = str(c.name, { min: 2, max: 120, name: 'Name' });
   const email = str(c.email, { min: 3, max: 200, name: 'Email' }).toLowerCase();
@@ -56,6 +57,7 @@ export async function createOrder(body, settings) {
         FROM variants v JOIN products p ON p.id = v.product_id
         WHERE v.id = $1 AND p.status = 'active' FOR UPDATE OF v`, [variantId])).rows[0];
       if (!row) throw bad('An item in your bag is no longer available', { variantId });
+      if (test) { lines.push({ ...row, price: row.price > 0 ? row.price : TEST_PRICE, qty }); continue; } // tests never touch stock
       if (!(row.price > 0)) throw bad(`${row.name} is not on sale yet`, { variantId });
       if (row.stock < qty) {
         throw new HttpError(409, row.stock === 0 ? `${row.name} in size ${row.size} has just sold out` : `Only ${row.stock} left of ${row.name} in size ${row.size}`, { variantId, available: row.stock });
@@ -66,11 +68,11 @@ export async function createOrder(body, settings) {
     const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const shipping = settings.freeShippingOver > 0 && subtotal >= settings.freeShippingOver ? 0 : settings.shippingFlat;
     const seq = (await t.query("SELECT nextval('order_number_seq')::int AS n")).rows[0].n;
-    const number = `ARSH-${seq}`;
+    const number = `${test ? 'TEST' : 'ARSH'}-${seq}`;
     const order = (await t.query(`
-      INSERT INTO orders (number, payment_method, name, email, phone, address, certificate_name, notes, subtotal, shipping, total, currency)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-    [number, paymentMethod, name, email, phone, JSON.stringify(address), certificateName, notes, subtotal, shipping, subtotal + shipping, settings.currency])).rows[0];
+      INSERT INTO orders (number, payment_method, name, email, phone, address, certificate_name, notes, subtotal, shipping, total, currency, is_test)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+    [number, paymentMethod, name, email, phone, JSON.stringify(address), certificateName, notes, subtotal, shipping, subtotal + shipping, settings.currency, test])).rows[0];
     const items = [];
     for (const l of lines) {
       items.push((await t.query(`
@@ -79,7 +81,7 @@ export async function createOrder(body, settings) {
       [order.id, l.product_id, l.variant_id, l.name, l.article, l.size, l.price, l.qty])).rows[0]);
     }
     await t.query('INSERT INTO order_events (order_id, type, message, actor) VALUES ($1, $2, $3, $4)',
-      [order.id, 'created', `Order placed — ${paymentMethod === 'cod' ? 'cash on delivery' : 'bank transfer'}`, 'customer']);
+      [order.id, 'created', `${test ? 'Test order' : 'Order'} placed — ${paymentMethod === 'cod' ? 'cash on delivery' : 'bank transfer'}`, test ? 'test' : 'customer']);
     return { order, items };
   });
 }
@@ -134,7 +136,7 @@ export async function listOrders({ status, search, page = 1 }) {
   }
   const limit = 30, offset = (Math.max(1, page) - 1) * limit;
   const rows = await all(`
-    SELECT o.id, o.number, o.status, o.payment_method, o.payment_status, o.name, o.email, o.total, o.currency, o.created_at,
+    SELECT o.id, o.number, o.status, o.payment_method, o.payment_status, o.name, o.email, o.total, o.currency, o.created_at, o.is_test,
       (SELECT coalesce(sum(quantity), 0)::int FROM order_items WHERE order_id = o.id) AS units,
       (SELECT count(*)::int FROM pieces x JOIN order_items oi ON oi.id = x.order_item_id WHERE oi.order_id = o.id) AS registered
     FROM orders o ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -200,15 +202,16 @@ export async function updateOrder(id, body, admin) {
 }
 
 export async function dashboard() {
-  const byStatus = await all('SELECT status, count(*)::int AS n FROM orders GROUP BY status');
+  const byStatus = await all('SELECT status, count(*)::int AS n FROM orders WHERE NOT is_test GROUP BY status');
+  const tests = await one('SELECT count(*)::int AS n FROM orders WHERE is_test');
   const sales = await one(`
     SELECT coalesce(sum(total), 0)::int AS revenue, count(*)::int AS orders
-    FROM orders WHERE status <> 'cancelled' AND created_at > now() - interval '30 days'`);
+    FROM orders WHERE status <> 'cancelled' AND NOT is_test AND created_at > now() - interval '30 days'`);
   const pieces = await one(`
     SELECT count(*) FILTER (WHERE status = 'assigned')::int AS assigned,
            count(*) FILTER (WHERE status = 'unassigned')::int AS blank FROM pieces`);
   const toScan = await one(`
-    SELECT count(*)::int AS n FROM orders o WHERE o.status IN ('pending', 'confirmed') AND
+    SELECT count(*)::int AS n FROM orders o WHERE o.status IN ('pending', 'confirmed') AND NOT o.is_test AND
       (SELECT coalesce(sum(quantity), 0) FROM order_items WHERE order_id = o.id) >
       (SELECT count(*) FROM pieces x JOIN order_items oi ON oi.id = x.order_item_id WHERE oi.order_id = o.id)`);
   const lowStock = await all(`
@@ -216,5 +219,19 @@ export async function dashboard() {
     WHERE p.status = 'active' AND v.stock <= 2 ORDER BY v.stock, p.sort LIMIT 12`);
   const recent = (await listOrders({})).orders.slice(0, 8);
   const waitlist = await one("SELECT count(*) FILTER (WHERE status = 'waiting')::int AS waiting, count(*)::int AS total FROM waitlist");
-  return { waitlist, byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])), sales, pieces, toScan: toScan.n, lowStock, recent };
+  return { waitlist, byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.n])), sales, pieces, toScan: toScan.n, lowStock, recent, testOrders: tests.n };
+}
+
+/** Removes every test order (from /test). Any QR piece scanned onto one goes back to blank. */
+export async function deleteTestOrders() {
+  return tx(async (t) => {
+    const ids = (await t.query('SELECT id FROM orders WHERE is_test')).rows.map((r) => r.id);
+    if (!ids.length) return 0;
+    await t.query(`UPDATE pieces SET status = 'unassigned', order_item_id = NULL, edition_number = NULL, owner_name = NULL, purchased_at = NULL, assigned_at = NULL, assigned_by = NULL
+      WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id = ANY($1))`, [ids]);
+    await t.query('DELETE FROM order_events WHERE order_id = ANY($1)', [ids]);
+    await t.query('DELETE FROM order_items WHERE order_id = ANY($1)', [ids]);
+    await t.query('DELETE FROM orders WHERE id = ANY($1)', [ids]);
+    return ids.length;
+  });
 }

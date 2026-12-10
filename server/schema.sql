@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, created_at DESC);
+-- Test orders placed from /test (admin only): never touch stock, kept out of sales figures, can be cleared in one go.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS orders_email_idx ON orders (lower(email));
 
 CREATE TABLE IF NOT EXISTS order_items (
