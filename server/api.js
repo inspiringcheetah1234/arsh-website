@@ -329,6 +329,7 @@ export async function handle(req, res) {
   const url = new URL(req.url, 'http://local');
   let path = url.pathname;
   if (path === '/api' || path === '/api/index') path = '/api/' + (url.searchParams.get('__path') || '');
+  if (path === '/test' || path === '/test/') path = '/api/test'; // vercel.json rewrite keeps the original URL
   const m = r.match(req.method, path.replace(/\/+$/, '') || '/');
   try {
     if (!m) throw new HttpError(404, 'Not found');
