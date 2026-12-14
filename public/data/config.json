@@ -44,7 +44,7 @@
   },
   "founder": {
     "_note": "Set portrait to an image path (e.g. assets/founder/hzk.webp) once supplied. Empty = labelled placeholder.",
-    "portrait": ""
+    "portrait": "assets/founder/hammad.webp"
   },
   "packaging": {
     "_note": "Set each to an image path once supplied (e.g. assets/packaging/box.webp). Empty = drawn, labelled placeholder.",
