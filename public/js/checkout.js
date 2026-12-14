@@ -9,6 +9,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const METHODS = {
   cod: ['Cash on delivery', 'Pay the courier when your order arrives.'],
   bank: ['Bank transfer', 'We send our account details with your confirmation. Your order ships once payment is received.'],
+  safepay: ['Card or wallet', 'Pay securely with Safepay: debit or credit card, or a mobile wallet. You finish paying on the next page.'],
 };
 
 document.body.append(Object.assign(document.createElement('div'), { className: 'grain' }));
@@ -88,6 +89,7 @@ form.addEventListener('submit', async (e) => {
       },
     });
     bag.clear();
+    if (res.redirect) { setStatus('pending', 'Taking you to Safepay to pay'); location.href = res.redirect; return; }
     location.href = `/order?n=${encodeURIComponent(res.number)}&t=${encodeURIComponent(res.token)}&new=1`;
   } catch (err) {
     setStatus('error', err.message);

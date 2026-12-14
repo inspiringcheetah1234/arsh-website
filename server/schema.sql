@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, created_at DESC);
 -- Test orders placed from /test (admin only): never touch stock, kept out of sales figures, can be cleared in one go.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT false;
+-- Safepay card/wallet payments: the third payment method, and the Safepay session (tracker) behind each such order.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS safepay_tracker TEXT NOT NULL DEFAULT '';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_payment_method_v2') THEN
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_method_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_payment_method_v2 CHECK (payment_method IN ('cod', 'bank', 'safepay'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS orders_email_idx ON orders (lower(email));
 
 CREATE TABLE IF NOT EXISTS order_items (

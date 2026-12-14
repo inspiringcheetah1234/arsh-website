@@ -8,7 +8,8 @@ import { PREVIEW_COOKIE, EARLY_COOKIE, TEST_COOKIE, TEST_PRICE, PHASES, viewerSt
 import { timingSafeEqual } from 'node:crypto';
 import { runReminders } from './reminders.js';
 import { listProducts, publicProduct, createProduct, updateProduct } from './products.js';
-import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken, deleteTestOrders } from './orders.js';
+import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken, deleteTestOrders, orderByToken, setSafepayTracker, markSafepayPaid, abandonOrder } from './orders.js';
+import { safepayConfigured, safepayEnv, startCheckout, trackerStatus, verifyWebhook } from './safepay.js';
 import {
   createBatch, listBatches, batchPieces, batchSheet, batchCsv, publicPiece, adminPiece,
   assignPiece, unassignPiece, voidPiece, parseCode, qrSvg, pieceUrl, BATCH_SIZE,
@@ -31,7 +32,7 @@ r.get('/api/shop', async (req) => {
   if (v.test) products = products.map((p) => ({ ...p, price: p.price ?? TEST_PRICE, priceSoon: false, variants: p.variants.map((x) => ({ ...x, available: true, low: false })) }));
   return {
     __headers: { 'Cache-Control': 'no-store' }, phase: v.phase, locked: v.locked, test: v.test, shopOpen: v.canBuy, currency: s.currency, shippingFlat: s.shippingFlat, freeShippingOver: s.freeShippingOver,
-    paymentMethods: s.paymentMethods, products,
+    paymentMethods: s.paymentMethods.filter((m) => m !== 'safepay' || safepayConfigured()), products,
   };
 });
 
@@ -40,8 +41,21 @@ r.post('/api/orders', async (req) => {
   const v = viewerState(req, settings);
   if (!v.canBuy) throw new HttpError(403, 'Ordering is not open to you yet');
   const base = siteUrl(settings, req);
-  const { order, items } = await createOrder(await readBody(req), settings, { test: v.test });
+  const body = await readBody(req);
+  if (body.paymentMethod === 'safepay' && !safepayConfigured()) throw bad('Card payment is not available right now. Please choose another method.');
+  const { order, items } = await createOrder(body, settings, { test: v.test });
   const mark = (m) => (v.test ? { ...m, subject: `[TEST] ${m.subject}` } : m);
+  // Card or wallet: send the customer to Safepay. Emails go out once the payment is confirmed (return page or webhook).
+  if (order.payment_method === 'safepay') {
+    let pay;
+    try { pay = await safepaySession(order, base); }
+    catch (err) {
+      console.error('[safepay]', err.message);
+      await abandonOrder(order.id);
+      throw new HttpError(502, 'Card payment could not be started. Nothing was charged. Please try again or choose another method.');
+    }
+    return { number: order.number, token: orderToken(order.number), total: order.total, paymentMethod: 'safepay', redirect: pay.url };
+  }
   await sendEmail(mark(orderConfirmation(order, items, settings, base)));
   if (settings.notifyEmail) await sendEmail(mark(newOrderAlert(order, settings.notifyEmail, base)));
   return { number: order.number, token: orderToken(order.number), total: order.total, paymentMethod: order.payment_method,
@@ -108,6 +122,89 @@ r.get('/api/preview', async (req, { query }) => {
   const secure = process.env.VERCEL || process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return { __redirect: '/', __headers: { 'Set-Cookie': `${PREVIEW_COOKIE}=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}` } };
 });
+
+// ------------------------------------------------------------------ Safepay (see server/safepay.js)
+async function safepaySession(order, base) {
+  const t = orderToken(order.number);
+  const pay = await startCheckout({
+    order,
+    // Order number and token live in the path, so whatever Safepay appends (?tracker=…) cannot corrupt them.
+    returnUrl: `${base}/api/safepay/return/${encodeURIComponent(order.number)}/${t}`,
+    cancelUrl: `${base}/api/safepay/cancel/${encodeURIComponent(order.number)}/${t}`,
+  });
+  await setSafepayTracker(order.id, pay.tracker);
+  return pay;
+}
+
+async function safepayPaid(number, tracker, actor, req) {
+  const done = await markSafepayPaid({ number, tracker, actor });
+  if (done?.changed) {
+    const settings = await getSettings();
+    const base = siteUrl(settings, req);
+    const mark = (m) => (done.order.is_test ? { ...m, subject: `[TEST] ${m.subject}` } : m);
+    await sendEmail(mark(orderConfirmation(done.order, done.items, settings, base)));
+    if (settings.notifyEmail) await sendEmail(mark(newOrderAlert(done.order, settings.notifyEmail, base)));
+  }
+  return done;
+}
+
+// "Pay by card" on the order page (an unpaid Safepay order, or one whose payment was cancelled).
+r.post('/api/safepay/pay', async (req) => {
+  if (!safepayConfigured()) throw bad('Card payment is not available right now.');
+  const b = await readBody(req);
+  const order = await orderByToken(b.number, b.token);
+  if (!order || order.payment_method !== 'safepay') throw new HttpError(404, 'Order not found');
+  if (order.payment_status === 'paid') throw bad('This order is already paid.');
+  if (order.status === 'cancelled') throw bad('This order was cancelled.');
+  const pay = await safepaySession(order, siteUrl(await getSettings(), req));
+  return { redirect: pay.url };
+});
+
+// The customer comes back from Safepay. Never trusted on its own: the server asks Safepay whether the tracker is paid.
+r.get('/api/safepay/return/:number/:token', async (req, { params, query }) => {
+  const order = await orderByToken(params.number, params.token);
+  if (!order) throw new HttpError(404, 'Order not found');
+  const back = `/order?n=${encodeURIComponent(order.number)}&t=${encodeURIComponent(params.token)}`;
+  const tracker = order.safepay_tracker || query.get('tracker') || '';
+  if (order.payment_status === 'paid') return { __redirect: `${back}&new=1` };
+  try {
+    const st = tracker ? await trackerStatus(tracker) : { paid: false };
+    if (st.paid && await safepayPaid(order.number, tracker, 'safepay', req)) return { __redirect: `${back}&new=1` };
+  } catch (err) { console.error('[safepay] return check', err.message); }
+  return { __redirect: `${back}&payment=pending` };
+});
+
+r.get('/api/safepay/cancel/:number/:token', async (req, { params }) => {
+  const order = await orderByToken(params.number, params.token);
+  if (!order) throw new HttpError(404, 'Order not found');
+  return { __redirect: `/order?n=${encodeURIComponent(order.number)}&t=${encodeURIComponent(params.token)}&payment=cancelled` };
+});
+
+// Safepay → us. Signature checked (X-SFPY-SIGNATURE); a paid order is then re-checked with Safepay before it counts.
+r.post('/api/safepay/webhook', async (req) => {
+  const raw = await rawBody(req);
+  if (!verifyWebhook(raw, req.headers['x-sfpy-signature'])) throw new HttpError(401, 'Bad signature');
+  let event = {};
+  try { event = JSON.parse(raw.toString('utf8')); } catch { throw bad('Invalid JSON'); }
+  const d = event.data || {};
+  const number = d.metadata?.order_id?.value ?? d.metadata?.order_id;
+  if (event.type === 'payment.succeeded' && number && d.tracker) {
+    const st = await trackerStatus(d.tracker).catch(() => ({ paid: false }));
+    if (st.paid) await safepayPaid(number, d.tracker, 'safepay webhook', req);
+  }
+  return { ok: true }; // other event types are acknowledged and ignored
+});
+
+async function rawBody(req) {
+  const b = req.body;
+  if (Buffer.isBuffer(b)) return b;
+  if (typeof b === 'string') return Buffer.from(b);
+  if (b && typeof b === 'object') return Buffer.from(JSON.stringify(b)); // body already parsed by the platform
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) { size += c.length; if (size > 200_000) throw new HttpError(413, 'Too large'); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
 
 // Test mode: www.arsh.ltd/test. Signed-in admins get the whole site with test ordering; anyone else is sent to sign in first.
 // www.arsh.ltd/test?off=1 leaves test mode.
@@ -228,7 +325,7 @@ r.post('/api/admin/launch', admin(async (req, { admin: a }) => {
   return { phase: out.launchPhase, earlyOpenedAt: out.earlyOpenedAt };
 }));
 
-r.get('/api/admin/settings', admin(async () => ({ settings: await getSettings(), defaults: DEFAULTS })));
+r.get('/api/admin/settings', admin(async () => ({ settings: await getSettings(), defaults: DEFAULTS, safepay: { configured: safepayConfigured(), env: safepayEnv() } })));
 r.patch('/api/admin/settings', admin(async (req, { admin: a }) => {
   if (a.role !== 'owner') throw new HttpError(403, 'Only the owner can change settings');
   const b = await readBody(req);
@@ -237,7 +334,7 @@ r.patch('/api/admin/settings', admin(async (req, { admin: a }) => {
   if (b.shippingFlat !== undefined) patch.shippingFlat = int(b.shippingFlat, { min: 0, name: 'Shipping' });
   if (b.freeShippingOver !== undefined) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, name: 'Free shipping threshold' });
   if (b.paymentMethods !== undefined) {
-    const pm = (Array.isArray(b.paymentMethods) ? b.paymentMethods : []).filter((m) => ['cod', 'bank'].includes(m));
+    const pm = (Array.isArray(b.paymentMethods) ? b.paymentMethods : []).filter((m) => ['cod', 'bank', 'safepay'].includes(m));
     if (!pm.length) throw bad('Keep at least one payment method');
     patch.paymentMethods = pm;
   }

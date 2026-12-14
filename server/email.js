@@ -63,7 +63,9 @@ export function orderConfirmation(order, items, settings, base) {
   const lines = items.map((i) => `  ${i.name} (${i.article}) — size ${i.size} × ${i.quantity}   ${money(i.unit_price * i.quantity, order.currency)}`).join('\n');
   const pay = order.payment_method === 'bank'
     ? `\nPayment: bank transfer\n${settings.bankDetails}\n`
-    : '\nPayment: cash on delivery\n';
+    : order.payment_method === 'safepay'
+      ? `\nPayment: card or wallet (Safepay) — ${order.payment_status === 'paid' ? 'paid, thank you' : 'not yet received'}\n`
+      : '\nPayment: cash on delivery\n';
   return {
     to: order.email,
     subject: `ARSH — order ${order.number} received`,

@@ -1,13 +1,14 @@
 // Orders: checkout (server-priced, stock-checked), customer lookup, admin status changes.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { all, one, tx } from './db.js';
+import { all, one, q, tx } from './db.js';
 import { TEST_PRICE } from './launch.js';
 import { bad, notFound, HttpError, str, int, EMAIL } from './http.js';
 import { unassignPiece, serial, pieceUrl } from './pieces.js';
 
 export const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
 const MAX_QTY = 5;
+export const PAY_LABEL = { cod: 'cash on delivery', bank: 'bank transfer', safepay: 'card or wallet (Safepay)' };
 
 const tokenSecret = () => process.env.SESSION_SECRET || 'dev-only-session-secret-change-me-0000000000';
 export const orderToken = (number) => createHmac('sha256', tokenSecret()).update(`order:${number}`).digest('base64url').slice(0, 22);
@@ -81,7 +82,7 @@ export async function createOrder(body, settings, { test = false } = {}) {
       [order.id, l.product_id, l.variant_id, l.name, l.article, l.size, l.price, l.qty])).rows[0]);
     }
     await t.query('INSERT INTO order_events (order_id, type, message, actor) VALUES ($1, $2, $3, $4)',
-      [order.id, 'created', `${test ? 'Test order' : 'Order'} placed — ${paymentMethod === 'cod' ? 'cash on delivery' : 'bank transfer'}`, test ? 'test' : 'customer']);
+      [order.id, 'created', `${test ? 'Test order' : 'Order'} placed — ${PAY_LABEL[paymentMethod] || paymentMethod}`, test ? 'test' : 'customer']);
     return { order, items };
   });
 }
@@ -109,6 +110,7 @@ export async function lookupOrder({ number, email, token }, base) {
   const { order, items } = data;
   return {
     number: order.number, status: order.status, paymentMethod: order.payment_method, paymentStatus: order.payment_status,
+    canPayByCard: order.payment_method === 'safepay' && order.payment_status === 'unpaid' && order.status !== 'cancelled',
     createdAt: order.created_at, name: order.name, certificateName: order.certificate_name,
     address: order.address, subtotal: order.subtotal, shipping: order.shipping, total: order.total, currency: order.currency,
     courier: order.courier, tracking: order.tracking, token: orderToken(order.number),
@@ -117,6 +119,45 @@ export async function lookupOrder({ number, email, token }, base) {
       pieces: i.pieces.map((p) => ({ url: pieceUrl(base, p.code), edition: p.edition_number, editionSize: p.edition_size })),
     })),
   };
+}
+
+/** Order by number, only with its link token (customer pages, Safepay return/cancel). */
+export async function orderByToken(number, token) {
+  const n = String(number || '').toUpperCase();
+  if (!tokenOk(n, token)) return null;
+  return one('SELECT * FROM orders WHERE number = $1', [n]);
+}
+
+export async function setSafepayTracker(id, tracker) {
+  await q("UPDATE orders SET safepay_tracker = $2, updated_at = now() WHERE id = $1 AND payment_status <> 'paid'", [id, tracker]);
+}
+
+/** Marks a Safepay order paid (once). Returns { order, items, changed } or null when it does not match. */
+export async function markSafepayPaid({ number, tracker, actor }) {
+  return tx(async (t) => {
+    const order = (await t.query('SELECT * FROM orders WHERE number = $1 FOR UPDATE', [String(number || '').toUpperCase()])).rows[0];
+    if (!order || order.payment_method !== 'safepay') return null;
+    if (tracker && order.safepay_tracker && order.safepay_tracker !== tracker) return null;
+    const items = (await t.query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [order.id])).rows;
+    if (order.payment_status === 'paid') return { order, items, changed: false };
+    const updated = (await t.query("UPDATE orders SET payment_status = 'paid', updated_at = now() WHERE id = $1 RETURNING *", [order.id])).rows[0];
+    await t.query('INSERT INTO order_events (order_id, type, message, actor) VALUES ($1, $2, $3, $4)',
+      [order.id, 'payment', `Paid by card or wallet (Safepay${tracker || order.safepay_tracker ? `, ${tracker || order.safepay_tracker}` : ''})`, actor]);
+    return { order: updated, items, changed: true };
+  });
+}
+
+/** Undoes an order whose Safepay session could not be started (nothing was charged): stock back, order removed. */
+export async function abandonOrder(id) {
+  await tx(async (t) => {
+    const order = (await t.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    if (!order || order.payment_status === 'paid') return;
+    const items = (await t.query('SELECT * FROM order_items WHERE order_id = $1', [id])).rows;
+    if (!order.is_test) for (const it of items) await t.query('UPDATE variants SET stock = stock + $2 WHERE id = $1', [it.variant_id, it.quantity]);
+    await t.query('DELETE FROM order_events WHERE order_id = $1', [id]);
+    await t.query('DELETE FROM order_items WHERE order_id = $1', [id]);
+    await t.query('DELETE FROM orders WHERE id = $1', [id]);
+  });
 }
 
 export async function adminOrder(id) {
@@ -163,7 +204,7 @@ export async function updateOrder(id, body, admin) {
       }
       if (body.status === 'cancelled') {
         const items = (await t.query('SELECT * FROM order_items WHERE order_id = $1', [id])).rows;
-        for (const it of items) await t.query('UPDATE variants SET stock = stock + $2 WHERE id = $1', [it.variant_id, it.quantity]);
+        if (!order.is_test) for (const it of items) await t.query('UPDATE variants SET stock = stock + $2 WHERE id = $1', [it.variant_id, it.quantity]);
         const codes = (await t.query('SELECT x.code FROM pieces x JOIN order_items oi ON oi.id = x.order_item_id WHERE oi.order_id = $1', [id])).rows;
         for (const c of codes) await unassignPiece(c.code, admin, t);
         events.push(['status', 'Order cancelled — stock restored' + (codes.length ? `, ${codes.length} piece(s) released` : '')]);

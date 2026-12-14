@@ -324,7 +324,8 @@ function renderOrder(d, prods) {
             h('dt', {}, 'Email'), h('dd', {}, h('a', { href: `mailto:${o.email}` }, o.email)),
             h('dt', {}, 'Phone'), h('dd', {}, h('a', { href: `tel:${o.phone.replace(/\s/g, '')}` }, o.phone)),
             h('dt', {}, 'Address'), h('dd', { style: 'white-space:pre-line' }, [a.line1, a.line2, [a.city, a.province, a.postal].filter(Boolean).join(', ')].filter(Boolean).join('\n')),
-            h('dt', {}, 'Payment'), h('dd', {}, o.payment_method === 'cod' ? 'Cash on delivery' : 'Bank transfer'),
+            h('dt', {}, 'Payment'), h('dd', {}, { cod: 'Cash on delivery', bank: 'Bank transfer', safepay: 'Card or wallet (Safepay)' }[o.payment_method] || o.payment_method),
+            o.safepay_tracker ? [h('dt', {}, 'Safepay'), h('dd', { class: 'mono' }, o.safepay_tracker)] : null,
             o.notes ? [h('dt', {}, 'Notes'), h('dd', {}, o.notes)] : null,
             h('dt', {}, 'Placed'), h('dd', {}, when(o.created_at)))),
         h('a', { href: `/order?n=${encodeURIComponent(o.number)}`, class: 'muted', target: '_blank', rel: 'noopener' }, 'Customer order page'))));
@@ -488,7 +489,7 @@ async function viewBatch(id) {
 
 // ---------------------------------------------------------------- settings
 async function viewSettings() {
-  const [{ settings: s }, { admins }, { emails }] = await Promise.all([
+  const [{ settings: s, safepay = {} }, { admins }, { emails }] = await Promise.all([
     api('/api/admin/settings'), api('/api/admin/admins'), api('/api/admin/emails')]);
   const owner = me.role === 'owner';
   const shopOpen = h('input', { type: 'checkbox', checked: s.shopOpen });
@@ -496,6 +497,7 @@ async function viewSettings() {
   const free = h('input', { type: 'number', min: 0, value: s.freeShippingOver });
   const cod = h('input', { type: 'checkbox', checked: s.paymentMethods.includes('cod') });
   const bank = h('input', { type: 'checkbox', checked: s.paymentMethods.includes('bank') });
+  const safepayBox = h('input', { type: 'checkbox', checked: s.paymentMethods.includes('safepay'), disabled: !safepay.configured && !s.paymentMethods.includes('safepay') });
   const bankDetails = h('textarea', { rows: 4 }, s.bankDetails);
   const siteUrl = h('input', { value: s.siteUrl, placeholder: location.origin });
   const ownerDisplay = h('select', {}, [['first-initial', 'First name + initial (Hammad Z.)'], ['first', 'First name only'], ['full', 'Full name']].map(([v, l]) => h('option', { value: v, selected: v === s.ownerDisplay }, l)));
@@ -509,7 +511,7 @@ async function viewSettings() {
     try {
       await api('/api/admin/settings', { method: 'PATCH', body: {
         shopOpen: shopOpen.checked, shippingFlat: Number(shipping.value), freeShippingOver: Number(free.value),
-        paymentMethods: [cod.checked && 'cod', bank.checked && 'bank'].filter(Boolean), bankDetails: bankDetails.value,
+        paymentMethods: [cod.checked && 'cod', bank.checked && 'bank', safepayBox.checked && 'safepay'].filter(Boolean), bankDetails: bankDetails.value,
         siteUrl: siteUrl.value.trim(), ownerDisplay: ownerDisplay.value, notifyEmail: notify.value.trim(),
         launchAt: launchAt.value ? new Date(launchAt.value).toISOString() : '', dataBankEmail: dataBank.value.trim(), dataBankAuto: dataBankAuto.checked } });
       toast('Settings saved');
@@ -528,7 +530,8 @@ async function viewSettings() {
       h('h2', { style: 'margin:0' }, 'Shop'),
       h('label', { class: 'check' }, shopOpen, 'Shop open — customers can check out. Off = “Request Access” only.'),
       h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Shipping (PKR)', shipping), h('label', { class: 'f' }, 'Free shipping over (0 = never)', free)),
-      h('div', {}, h('p', { class: 'ui muted', style: 'margin-bottom:.5rem' }, 'Payment methods'), h('div', { class: 'row' }, h('label', { class: 'check' }, cod, 'Cash on delivery'), h('label', { class: 'check' }, bank, 'Bank transfer'))),
+      h('div', {}, h('p', { class: 'ui muted', style: 'margin-bottom:.5rem' }, 'Payment methods'), h('div', { class: 'row' }, h('label', { class: 'check' }, cod, 'Cash on delivery'), h('label', { class: 'check' }, bank, 'Bank transfer'), h('label', { class: 'check' }, safepayBox, 'Card or wallet (Safepay)')),
+        h('p', { class: 'muted', style: 'margin:.5rem 0 0' }, safepay.configured ? `Safepay keys are set (${safepay.env === 'production' ? 'live' : 'sandbox, test payments only'}).` : 'Safepay needs its keys in Vercel (SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY, SAFEPAY_WEBHOOK_SECRET) before it can be switched on.')),
       h('label', { class: 'f' }, 'Bank details (shown for bank transfer)', bankDetails),
       h('label', { class: 'f' }, 'Site URL (inside QR codes and emails)', siteUrl),
       h('label', { class: 'f' }, 'Owner name on piece pages', ownerDisplay),

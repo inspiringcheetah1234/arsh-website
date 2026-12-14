@@ -66,7 +66,7 @@ async function show(o) {
   add('Subtotal', money(o.subtotal, o.currency));
   add('Shipping', o.shipping ? money(o.shipping, o.currency) : 'Complimentary');
   add('Total', money(o.total, o.currency), 'grand');
-  add('Payment', `${o.paymentMethod === 'cod' ? 'Cash on delivery' : 'Bank transfer'} — ${o.paymentStatus}`);
+  add('Payment', `${{ cod: 'Cash on delivery', bank: 'Bank transfer', safepay: 'Card or wallet' }[o.paymentMethod] || o.paymentMethod} — ${o.paymentStatus}`);
   if (o.courier || o.tracking) add('Shipping with', [o.courier, o.tracking].filter(Boolean).join(' · '));
   side.append(dl);
   const addr = el('p', 'lede');
@@ -75,6 +75,24 @@ async function show(o) {
   addr.style.whiteSpace = 'pre-line';
   side.append(el('p', 'ui order-side-label', 'Delivering to'), addr);
   if (o.paymentMethod === 'bank' && o.paymentStatus === 'unpaid' && o.bankDetails) side.append(el('p', 'bank', o.bankDetails));
+  if (o.canPayByCard) {
+    const note = params.get('payment') === 'cancelled' ? 'Payment was cancelled. Nothing was charged.'
+      : params.get('payment') === 'pending' ? 'We have not received the card payment yet. If you were charged, it will show here shortly.'
+        : 'This order is waiting for card payment.';
+    const msg = el('p', 'bank', note);
+    const btn = el('button', 'button', 'Pay by card or wallet');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = 'Taking you to Safepay';
+      try {
+        const res = await fetch('/api/safepay/pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: o.number, token: o.token }) });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || !j.redirect) throw new Error(j.error || 'Card payment could not be started. Please try again.');
+        location.href = j.redirect;
+      } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = 'Pay by card or wallet'; }
+    });
+    side.append(msg, btn);
+  }
   side.append(el('p', 'ui order-side-label', `Pieces registered to: ${o.certificateName}`));
   grid.append(side);
   view.append(grid);

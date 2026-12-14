@@ -84,6 +84,19 @@ Until the shop opens (Admin → Settings → "Shop open" off), and for anything 
 - **Data bank.** Settings → Data bank email: each new signup is copied there, and Admin → Waitlist → "Email list to data bank" sends the whole list as a CSV.
 - **Admin password reset.** Change `ADMIN_PASSWORD` in the environment and redeploy.
 
+### Card and wallet payments (Safepay)
+
+Off until it is set up. In Vercel → Settings → Environment Variables add `SAFEPAY_API_KEY` (the public `sec_…` key),
+`SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` (Safepay → Developers → Endpoints, endpoint
+`https://www.arsh.ltd/api/safepay/webhook`, event `payment.succeeded`) and `SAFEPAY_ENV` (`sandbox` or `production`),
+redeploy, then tick **Card or wallet (Safepay)** in Admin → Settings → Payment methods.
+
+The customer pays on Safepay's page. An order only counts as paid after the server asks Safepay that the payment went
+through (on the way back, or from the webhook). Confirmation emails go out then. Unpaid card orders keep their stock
+until cancelled in the admin; the customer can retry from their order page.
+Built from Safepay's docs and tested against a stand-in (`node scripts/test-safepay.mjs`). Before going live, make one
+sandbox payment: if Safepay shows 100 × the price, set `SAFEPAY_AMOUNT_FACTOR=1`.
+
 ### Test mode
 
 `www.arsh.ltd/test` opens the full shop for testing, whatever the website status. It asks for an admin sign-in first.
