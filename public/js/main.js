@@ -204,6 +204,7 @@ function initDetail({ catalogue, copy, scroll, access, drawer }) {
     open(i, from) {
       const item = catalogue.items[i];
       current = item;
+      if (window.fbq) window.fbq('track', 'ViewContent', { content_name: item.name, content_ids: [item.slug], content_type: 'product' });
       returnTo = from;
       shots = [{ url: item.image, alt: `${item.name}, full-length view`, cutout: true }, ...(item.gallery || []).map((g, n) => ({ url: g.url, alt: g.alt || `${item.name}, photo ${n + 2}` }))];
       const show = (shot) => showShot(shots.indexOf(shot));

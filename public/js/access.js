@@ -46,6 +46,8 @@ export function initAccess({ copy, config }) {
         }
         data = await res.json().catch(() => ({}));
       }
+      // Lead only for a real, new sign-up the server accepted (not stub mode, not "already on the list").
+      if (cfg.endpoint && data.number && data.status !== 'already' && window.fbq) window.fbq('track', 'Lead');
       set('success', data.status === 'already' ? t.already : data.number ? `${t.success} No. ${String(data.number).padStart(4, '0')}.` : t.success);
       if (more) { more.href = `/waitlist?email=${encodeURIComponent(email)}`; more.hidden = false; }
       form.reset();

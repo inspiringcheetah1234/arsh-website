@@ -142,6 +142,7 @@ form.addEventListener('submit', async (e) => {
       body: { ...values, productId: wanted ? wanted.id : null, consent: true, company: v('company'), source: 'waitlist' },
     });
     if (res.status === 'already' || !res.number) { setStatus('success', res.status === 'already' ? t.already : t.ticketNote.replace('{email}', values.email)); submit.disabled = false; return; }
+    if (window.fbq) window.fbq('track', 'Lead'); // new sign-up confirmed by the server; runs once per successful submission
     ticket(res, values);
   } catch (err) {
     setStatus('error', err.status && err.status < 500 ? err.message : t.error);
