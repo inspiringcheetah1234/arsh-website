@@ -89,7 +89,7 @@
     },
     {
       "source": "/p/:code",
-      "destination": "/piece.html"
+      "destination": "/piece"
     },
     {
       "source": "/admin",
