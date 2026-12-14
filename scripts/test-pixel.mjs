@@ -1,6 +1,7 @@
 // Playwright check for the Meta Pixel: PageView on load, Lead only after a successful new sign-up (once),
 // no Lead for "already on the list" or a failed submission, ViewContent with content_name on a product panel,
-// and the form still works with the pixel blocked.  usage: node pixel-test.mjs [baseUrl]
+// and the form still works with the pixel blocked.
+// usage: npm run dev (or the preview server), then: node scripts/test-pixel.mjs [baseUrl]   (step 5 signs in as the local owner)
 import { chromium } from 'playwright-core';
 
 const B = process.argv[2] || 'http://localhost:4180';
