@@ -59,6 +59,10 @@ export async function sendEmail({ to, subject, text, html, attachments }) {
   return status;
 }
 
+const ORDER_FOOTER = 'You are receiving this because you placed an order with ARSH.';
+const label = 'font-size:11px;letter-spacing:.16em;text-transform:uppercase';
+const orderLink = (order, base) => `${base}/order?n=${encodeURIComponent(order.number)}`;
+
 export function orderConfirmation(order, items, settings, base) {
   const lines = items.map((i) => `  ${i.name} (${i.article}) — size ${i.size} × ${i.quantity}   ${money(i.unit_price * i.quantity, order.currency)}`).join('\n');
   const pay = order.payment_method === 'bank'
@@ -66,18 +70,44 @@ export function orderConfirmation(order, items, settings, base) {
     : order.payment_method === 'safepay'
       ? `\nPayment: card or wallet (Safepay) — ${order.payment_status === 'paid' ? 'paid, thank you' : 'not yet received'}\n`
       : '\nPayment: cash on delivery\n';
+
+  const rows = items.map((i) => `<tr><td style="padding:14px 0;border-bottom:1px solid #D9CCBE"><b style="text-transform:uppercase">${esc(i.name)}</b><br><span style="font-size:13px">${esc(i.article)} · size ${esc(i.size)} × ${esc(i.quantity)}</span></td><td align="right" valign="top" style="padding:14px 0;border-bottom:1px solid #D9CCBE;white-space:nowrap">${esc(money(i.unit_price * i.quantity, order.currency))}</td></tr>`).join('');
+  const sum = (name, value, strong) => `<tr><td style="padding:${strong ? '10px' : '4px'} 0 0;${strong ? 'font-weight:700;font-size:20px' : ''}">${name}</td><td align="right" style="padding:${strong ? '10px' : '4px'} 0 0;white-space:nowrap;${strong ? 'font-weight:700;font-size:20px' : ''}">${esc(money(value, order.currency))}</td></tr>`;
+  const payTitle = order.payment_method === 'bank' ? 'Bank transfer' : order.payment_method === 'safepay' ? (order.payment_status === 'paid' ? 'Paid by card or wallet' : 'Card or wallet: not yet received') : 'Cash on delivery';
+  const payNote = order.payment_method === 'bank' ? esc(settings.bankDetails).replace(/\n/g, '<br>') : order.payment_method === 'safepay' ? (order.payment_status === 'paid' ? 'Thank you. Your payment has been received.' : 'You can pay from your order page.') : 'Please keep the amount ready for the courier.';
+
+  const html = shell({ base, footer: ORDER_FOOTER, preheader: `Order ${order.number} received. Total ${money(order.total, order.currency)}.`, body:
+    `${heading('Your order is in.')}
+<p style="margin:0 0 6px;font-weight:700">${esc(order.name)},</p>
+<p style="margin:0 0 22px">Thank you. We have received your order.</p>
+<p style="margin:0 0 6px;${label}">Order ${esc(order.number)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid #0D0D0D">${rows}${sum('Subtotal', order.subtotal)}${sum('Shipping', order.shipping)}${sum('Total', order.total, true)}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td style="background:#2B3DB0;color:#F6ECE1;padding:20px 24px"><div style="${label};margin-bottom:6px">${esc(payTitle)}</div><div style="font-size:14px">${payNote}</div></td></tr></table>
+<p style="margin:0 0 22px">Each piece is registered to you before it leaves Lahore. Scan the code inside to see it.</p>
+${button(orderLink(order, base), 'Track your order')}
+<p style="margin:0;font-weight:700">— ARSH</p>` });
   return {
     to: order.email,
     subject: `ARSH — order ${order.number} received`,
-    text: `${order.name},\n\nThank you. Your order ${order.number} has been received.\n\n${lines}\n\n  Subtotal  ${money(order.subtotal, order.currency)}\n  Shipping  ${money(order.shipping, order.currency)}\n  Total     ${money(order.total, order.currency)}\n${pay}\nEach piece is registered to you before it leaves Lahore. Scan the code inside to see it.\n\nTrack your order: ${base}/order?n=${encodeURIComponent(order.number)}\n\nARSH BY HZK`,
+    text: `${order.name},\n\nThank you. Your order ${order.number} has been received.\n\n${lines}\n\n  Subtotal  ${money(order.subtotal, order.currency)}\n  Shipping  ${money(order.shipping, order.currency)}\n  Total     ${money(order.total, order.currency)}\n${pay}\nEach piece is registered to you before it leaves Lahore. Scan the code inside to see it.\n\nTrack your order: ${orderLink(order, base)}\n\nARSH BY HZK`,
+    html,
   };
 }
 
 export function orderShipped(order, base) {
+  const info = [order.courier && `Courier: <b>${esc(order.courier)}</b>`, order.tracking && `Tracking: <b>${esc(order.tracking)}</b>`].filter(Boolean).join('<br>');
+  const html = shell({ base, footer: ORDER_FOOTER, preheader: `Order ${order.number} has left Lahore.`, body:
+    `${heading('It has left Lahore.')}
+<p style="margin:0 0 6px;font-weight:700">${esc(order.name)},</p>
+<p style="margin:0 0 22px">Your order ${esc(order.number)} is on its way to you.</p>
+${info ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td style="background:#2B3DB0;color:#F6ECE1;padding:20px 24px">${info}</td></tr></table>` : ''}
+${button(orderLink(order, base), 'Track your order')}
+<p style="margin:0;font-weight:700">— ARSH</p>` });
   return {
     to: order.email,
     subject: `ARSH — order ${order.number} is on its way`,
-    text: `${order.name},\n\nYour order ${order.number} has left Lahore.${order.courier ? `\nCourier: ${order.courier}` : ''}${order.tracking ? `\nTracking: ${order.tracking}` : ''}\n\n${base}/order?n=${encodeURIComponent(order.number)}\n\nARSH BY HZK`,
+    text: `${order.name},\n\nYour order ${order.number} has left Lahore.${order.courier ? `\nCourier: ${order.courier}` : ''}${order.tracking ? `\nTracking: ${order.tracking}` : ''}\n\n${orderLink(order, base)}\n\nARSH BY HZK`,
+    html,
   };
 }
 
@@ -107,14 +137,17 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const left = (c) => c.days >= 1 ? `${plural(c.days, 'day')}, ${plural(c.hours, 'hour')}` : `${plural(c.hours, 'hour')}, ${plural(c.minutes, 'minute')}`;
 
 // Brand email shell: Orbit Red band with the wordmark, Ticket Cream letter. Inline styles and tables only, because mail clients ignore the rest.
-function shell({ base, preheader, body }) {
+const heading = (t) => `<h1 style="margin:0 0 24px;font-family:'Arial Narrow',Impact,Helvetica,Arial,sans-serif;font-size:40px;line-height:1.05;font-weight:700;text-transform:uppercase;color:#0D0D0D">${esc(t)}</h1>`;
+const button = (href, text) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td style="background:#0D0D0D"><a href="${esc(href)}" style="display:inline-block;padding:15px 28px;color:#F6ECE1;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase">${esc(text)}</a></td></tr></table>`;
+
+function shell({ base, preheader, body, footer = 'You are receiving this because you joined the ARSH waitlist.' }) {
   return `<!doctype html><html><body style="margin:0;padding:0;background:#F6ECE1">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6ECE1"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#F6ECE1;font-family:Helvetica,Arial,sans-serif;color:#0D0D0D">
 <tr><td style="background:#F23B35;padding:28px 32px"><img src="cid:arsh-logo" width="200" alt="ARSH" style="display:block;border:0;height:auto;max-width:100%"></td></tr>
 <tr><td style="padding:36px 32px 12px;font-size:16px;line-height:1.6">${body}</td></tr>
-<tr><td style="padding:12px 32px 36px;font-size:12px;line-height:1.5;color:#0D0D0D;opacity:.75">ARSH · Lahore, Pakistan<br>You are receiving this because you joined the ARSH waitlist.</td></tr>
+<tr><td style="padding:12px 32px 36px;font-size:12px;line-height:1.5;color:#0D0D0D;opacity:.75">ARSH · Lahore, Pakistan<br>${esc(footer)}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -144,7 +177,7 @@ export function waitlistWelcome(entry, { launchAt = '', base = '' } = {}) {
   const text = `AN INVITATION TO THE UNCHOSEN.\n\n${paras.join('\n\n')}\n\n${c && !c.open ? `${left(c)} to go.\n\n` : ''}Until then, stay unchosen.\n\n— ARSH\n\nYour waitlist number: No. ${no}${base ? `\nLive countdown: ${base}/waitlist` : ''}`;
   const p = (t, extra = '') => `<p style="margin:0 0 18px;${extra}">${esc(t)}</p>`;
   const html = shell({ base, preheader: 'You’ve secured your place on the ARSH waitlist.', body:
-    `<h1 style="margin:0 0 24px;font-family:'Arial Narrow',Impact,Helvetica,Arial,sans-serif;font-size:40px;line-height:1.05;font-weight:700;text-transform:uppercase;color:#0D0D0D">An invitation to the unchosen.</h1>
+    `${heading('An invitation to the unchosen.')}
 ${paras.slice(0, 5).map((t, i) => p(t, i === 0 ? 'font-weight:700;' : i === 4 ? 'font-weight:700;color:#A51D1E;' : '')).join('\n')}
 ${paras.slice(5).map((t) => p(t)).join('\n')}
 ${countdownBlock(c)}
@@ -159,8 +192,9 @@ export function waitlistBroadcast(entry, { subject, message, base = '' }) {
   const first = String(entry.name || '').trim().split(/\s+/)[0];
   const fill = (t) => String(t).replace(/\{name\}/gi, first || 'there');
   const paras = fill(message).split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
-  const html = shell({ base, preheader: paras[0]?.slice(0, 110) || subject, body:
-    `${paras.map((t) => `<p style="margin:0 0 18px">${esc(t).replace(/\n/g, '<br>')}</p>`).join('\n')}
+  const html = shell({ base, footer: 'You are receiving this because you joined the ARSH waitlist. Reply to this email to be removed.', preheader: paras[0]?.slice(0, 110) || subject, body:
+    `${heading(fill(subject).replace(/^\[Test\]\s*/, ''))}
+${paras.map((t) => `<p style="margin:0 0 18px">${esc(t).replace(/\n/g, '<br>')}</p>`).join('\n')}
 <p style="margin:24px 0 0;font-weight:700">— ARSH</p>` });
   return { to: entry.email, subject: fill(subject), text: `${paras.join('\n\n')}\n\n— ARSH\n\nARSH · Lahore, Pakistan\nYou are receiving this because you joined the ARSH waitlist. Reply to this email to be removed.`, html };
 }
@@ -170,25 +204,35 @@ export function waitlistReminder(entry, kind, { launchAt = '', base = '' } = {})
   const c = countdown(launchAt);
   const hello = entry.name ? `${entry.name},` : 'Hello,';
   const copy = {
-    t7: { subject: 'ARSH — one week to go', line: 'One week until your early access begins.' },
-    t1: { subject: 'ARSH — tomorrow', line: 'Your early access begins tomorrow.' },
-    open: { subject: 'ARSH — your early access has begun', line: 'Your early access has begun. The first collection is open to you.' },
+    t7: { title: 'One week to go.', subject: 'ARSH — one week to go', line: 'One week until your early access begins.' },
+    t1: { title: 'Tomorrow.', subject: 'ARSH — tomorrow', line: 'Your early access begins tomorrow.' },
+    open: { title: 'You are in.', subject: 'ARSH — your early access has begun', line: 'Your early access has begun. The first collection is open to you.' },
   }[kind];
   const link = kind === 'open' ? `${base}/` : `${base}/waitlist`;
   const text = `${hello}\n\n${copy.line}\n${c && !c.open ? `\n${left(c)} to go · ${when(c.at)}\n` : ''}\n${link}\n\n— ARSH`;
   const html = shell({ base, preheader: copy.line, body:
-    `<p style="margin:0 0 8px">${esc(hello)}</p><p style="margin:0">${esc(copy.line)}</p>
+    `${heading(copy.title)}
+<p style="margin:0 0 8px;font-weight:700">${esc(hello)}</p><p style="margin:0">${esc(copy.line)}</p>
 ${countdownBlock(c)}
-<p style="margin:0 0 16px"><a href="${link}" style="color:#0D0D0D;font-weight:700">${kind === 'open' ? 'Enter ARSH' : 'See the live countdown'}</a></p>
-<p style="margin:0">— ARSH</p>` });
+${button(link, kind === 'open' ? 'Enter ARSH' : 'See the live countdown')}
+<p style="margin:0;font-weight:700">— ARSH</p>` });
   return { to: entry.email, subject: copy.subject, text, html };
 }
 
 export function waitlistInvite(entry, base) {
+  const hello = entry.name ? `${entry.name},` : 'Hello,';
+  const html = shell({ base, preheader: 'The first collection is open, and you are invited.', body:
+    `${heading('You are invited.')}
+<p style="margin:0 0 6px;font-weight:700">${esc(hello)}</p>
+<p style="margin:0 0 24px">The first collection is open, and you are invited.</p>
+${button(`${base}/#collection`, 'See the collection')}
+<p style="margin:0 0 6px">Unchosen but still here.</p>
+<p style="margin:0;font-weight:700">— ARSH</p>` });
   return {
     to: entry.email,
     subject: 'ARSH — the first collection is open',
     text: `${entry.name ? `${entry.name},\n\n` : ''}The first collection is open, and you are invited.\n\n${base}/#collection\n\nUnchosen but still here.\n\n— ARSH`,
+    html,
   };
 }
 
