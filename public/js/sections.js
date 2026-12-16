@@ -117,8 +117,8 @@ export async function initFounder({ copy, config }) {
     const img = new Image();
     img.alt = copy.founder.portraitAlt;
     img.width = 800; img.height = 1000;
-    img.loading = 'lazy';
-    if (await loadImage(src, img)) { fig.replaceChildren(img); }
+    // Not awaited, and never lazy: a lazy image outside the page never loads, which left the preloader up for good.
+    loadImage(src, img).then((ok) => { if (ok) fig.replaceChildren(img); });
   }
 }
 

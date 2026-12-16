@@ -45,6 +45,18 @@ export async function moveLaunchDate() {
   return 'moved';
 }
 
+// One-time: Andromeda is 10 pairs (matches the campaign posters), not the 25 the seed gave every piece. Only changes
+// it while it is still 25 and no Andromeda piece above 10 is registered, so a number the owner sets later stays.
+export async function setAndromedaEdition() {
+  const done = await one("SELECT value FROM settings WHERE key = 'andromedaEditionSet'");
+  if (done && done.value === 'andromeda-10') return 'already';
+  const top = await one("SELECT coalesce(max(pc.edition_number), 0)::int AS n FROM pieces pc JOIN products p ON p.id = pc.product_id WHERE p.slug = 'andromeda'");
+  if (top.n <= 10) await q("UPDATE products SET edition_size = 10 WHERE slug = 'andromeda' AND edition_size = 25");
+  await q("INSERT INTO settings (key, value) VALUES ('andromedaEditionSet', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify("andromeda-10")]);
+  console.warn('[bootstrap] Andromeda edition set to 10');
+  return 'set';
+}
+
 // Comet 001: adds the seven real pieces (cutout, gallery, sizes 24–36) once, and retires the placeholder lineup.
 // Runs by itself on Vercel; locally run `node server/cli.js collection`. Prices and stock start at 0, so each piece
 // shows "Price soon" and cannot be ordered until the owner sets them in the admin. Never runs twice, so a piece the
@@ -63,7 +75,7 @@ export async function seedCollection({ force = false } = {}) {
     try {
       const id = await createProduct({
         name: it.name, slug: it.slug, article: it.article, description: '', fit: it.fit, wash: it.wash, fabric: '',
-        price: 0, edition_size: 25, image: it.image, status: 'active', sort: i,
+        price: 0, edition_size: it.slug === 'andromeda' ? 10 : 25, image: it.image, status: 'active', sort: i,
         variants: ['24', '26', '28', '30', '32', '34', '36'].map((size) => ({ size, stock: 0 })),
       });
       for (const [n, g] of it.gallery.entries()) {
