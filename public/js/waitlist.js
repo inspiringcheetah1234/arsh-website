@@ -38,10 +38,11 @@ if (closed) {
   // Signups are closed: no envelope, no form, just the message and the countdown.
   $('#wl-title').textContent = t.closedTitle;
   $('.waitlist__lede').textContent = t.closedLede.replace('{date}', dateText);
+  document.querySelector('.waitlist__pitch .eyebrow').textContent = t.closedEyebrow;
+  document.querySelector('.waitlist__tag')?.remove();
+  $('#countdown')?.remove();
   $('#envelope').remove();
   form.remove();
-  $('#wl-done').replaceChildren(Object.assign(document.createElement('p'), { className: 'waitlist__note', textContent: t.closedNote }));
-  $('#wl-done').hidden = false;
 }
 
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
@@ -68,7 +69,7 @@ if (!closed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 // Live countdown to the opening (server time, so a wrong clock on the device does not matter).
 try {
-  if (launch) {
+  if (launch && !closed) {
     const { target, skew } = launch;
     const box = $('#countdown');
     const two = (n) => String(n).padStart(2, '0');
