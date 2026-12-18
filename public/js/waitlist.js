@@ -20,7 +20,8 @@ document.title = t.pageTitle;
 
 // The opening time comes from the server (Admin → Settings → Waitlist), and so does the {date} in the text.
 let launch = null;
-try { const r = await api('/api/launch'); if (Date.parse(r.launchAt || '')) launch = { target: Date.parse(r.launchAt), skew: r.now - Date.now() }; } catch { /* no countdown */ }
+let closed = false;
+try { const r = await api('/api/launch'); closed = Boolean(r.waitlistClosed); if (Date.parse(r.launchAt || '')) launch = { target: Date.parse(r.launchAt), skew: r.now - Date.now() }; } catch { /* no countdown */ }
 const dateText = launch ? new Date(launch.target).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' }) : 'launch day';
 for (const el of document.querySelectorAll('[data-copy]')) {
   const v = el.dataset.copy.split('.').reduce((o, k) => o?.[k], copy);
@@ -33,23 +34,35 @@ for (const el of document.querySelectorAll('[data-copy-attr]')) {
   if (typeof v === 'string') el.setAttribute(attr, v);
 }
 
+if (closed) {
+  // Signups are closed: no envelope, no form, just the message and the countdown.
+  $('#wl-title').textContent = t.closedTitle;
+  $('.waitlist__lede').textContent = t.closedLede.replace('{date}', dateText);
+  $('#envelope').remove();
+  form.remove();
+  $('#wl-done').replaceChildren(Object.assign(document.createElement('p'), { className: 'waitlist__note', textContent: t.closedNote }));
+  $('#wl-done').hidden = false;
+}
+
 const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
 const shop = await loadShop();
 const products = shop.products.filter((p) => p.id);
 
+if (!closed) {
 const interest = $('#wl-interest');
 interest.replaceChildren(option('', t.interestPick), ...t.interestOptions.map((o) => option(o, o)));
 const sizes = [...new Set(['24', '26', '28', '30', '32', '34', '36', ...products.flatMap((p) => p.variants.map((v) => v.size))])]
   .sort((a, b) => (parseFloat(a) || 999) - (parseFloat(b) || 999) || String(a).localeCompare(b));
 $('#wl-size').replaceChildren(option('', t.sizeAny), ...sizes.map((s) => option(s, s)));
 $('#wl-heard').replaceChildren(option('', '—'), ...t.heardOptions.map((h) => option(h, h)));
+}
 
 // Prefill from the landing page (?email=) or a piece (?interest=<slug>)
-if (params.get('email')) form.email.value = params.get('email').slice(0, 200);
+if (!closed && params.get('email')) form.email.value = params.get('email').slice(0, 200);
 const wanted = products.find((p) => p.slug === params.get('interest'));
 
 // The envelope: sealed until someone breaks the seal (reduced motion skips it and shows the letter).
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!closed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   initEnvelope({ stage: $('#wl-stage'), envelope: $('#envelope'), seal: $('#seal'), form, auto: Boolean(params.get('email') || wanted) });
 }
 

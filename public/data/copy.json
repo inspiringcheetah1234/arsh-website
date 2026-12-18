@@ -115,7 +115,9 @@
     "invalid": "Please enter a valid email address.",
     "error": "Something went wrong. Please try again.",
     "more": "Add your name and size",
-    "already": "You are already on the list. We write once, when it opens."
+    "already": "You are already on the list. We write once, when it opens.",
+    "closedTitle": "The waitlist is now closed.",
+    "closedText": "Exclusive early access opens on 20 December, for waitlist members only."
   },
   "footer": {
     "tag": "Authentic Denim Co.",
@@ -171,6 +173,9 @@
     "days": "Days",
     "hours": "Hours",
     "minutes": "Minutes",
-    "seconds": "Seconds"
+    "seconds": "Seconds",
+    "closedTitle": "The waitlist is now closed.",
+    "closedLede": "Exclusive early access to Comet 001 opens on {date}, for waitlist members only.",
+    "closedNote": "Thank you to everyone who joined. Members, check your inbox for your number."
   }
 }

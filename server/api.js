@@ -17,7 +17,7 @@ import {
 import { readRaw, uploadImage, updateImage, reorderImages, deleteImage, listImages } from './images.js';
 import { storageKind } from './storage.js';
 import { sendEmail, orderConfirmation, orderShipped, newOrderAlert, waitlistWelcome, waitlistInvite, waitlistAlert, waitlistDataBank, waitlistDataBankExport, waitlistBroadcast } from './email.js';
-import { joinWaitlist, listWaitlist, updateEntry, deleteEntry, inviteEntries, waitlistCsv, resetWaitlist, sendBroadcast } from './waitlist.js';
+import { waitlistClosed, joinWaitlist, listWaitlist, updateEntry, deleteEntry, inviteEntries, waitlistCsv, resetWaitlist, sendBroadcast } from './waitlist.js';
 
 const r = new Router();
 const raw = (body, type, headers = {}) => ({ __raw: true, body, type, headers });
@@ -92,7 +92,7 @@ r.post('/api/access', joinHandler);
 r.get('/api/launch', async (req) => {
   const s = await getSettings();
   const v = viewerState(req, s);
-  return { __headers: { 'Cache-Control': 'no-store' }, launchAt: s.launchAt || null, now: Date.now(), phase: v.phase, gated: v.gated, locked: v.locked, test: v.test };
+  return { __headers: { 'Cache-Control': 'no-store' }, launchAt: s.launchAt || null, now: Date.now(), phase: v.phase, gated: v.gated, locked: v.locked, test: v.test, waitlistClosed: waitlistClosed() };
 });
 
 // Early access: a waitlist member types their email and gets a cookie that unlocks prices and ordering.

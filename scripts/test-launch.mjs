@@ -13,7 +13,7 @@ const ok = (name, pass, detail = '') => results.push({ name, pass: !!pass, detai
 
 function start(port, env) {
   const dir = mkdtempSync(join(tmpdir(), 'arsh-launch-'));
-  const child = spawn('node', ['scripts/serve.mjs', String(port)], { cwd: ROOT, env: { ...process.env, PGLITE_DIR: dir, ADMIN_EMAIL: 'owner@test.local', ADMIN_PASSWORD: 'first-password-123', SESSION_SECRET: 'x'.repeat(40), PREVIEW_KEY: 'preview-key-123', CRON_SECRET: 'cron-secret-123', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn('node', ['scripts/serve.mjs', String(port)], { cwd: ROOT, env: { ...process.env, PGLITE_DIR: dir, ADMIN_EMAIL: 'owner@test.local', ADMIN_PASSWORD: 'first-password-123', WAITLIST_OPEN: '1', SESSION_SECRET: 'x'.repeat(40), PREVIEW_KEY: 'preview-key-123', CRON_SECRET: 'cron-secret-123', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('server did not start')), 60000);
     child.stdout.on('data', (d) => { if (String(d).includes('ARSH →')) { clearTimeout(t); resolve({ child, dir, base: `http://localhost:${port}` }); } });
@@ -160,7 +160,7 @@ try {
 
 
 // ---- SMTP path builds the message (jsonTransport: nothing is sent)
-process.env.SMTP_HOST = 'json'; process.env.EMAIL_FROM = 'ARSH BY HZK <studio@arsh.ltd>';
+process.env.WAITLIST_OPEN = '1'; process.env.SMTP_HOST = 'json'; process.env.EMAIL_FROM = 'ARSH BY HZK <studio@arsh.ltd>';
 const { sendEmail } = await import('../server/email.js');
 const { db } = await import('../server/db.js');
 process.env.PGLITE_DIR = mkdtempSync(join(tmpdir(), 'arsh-smtp-'));

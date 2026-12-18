@@ -2,7 +2,7 @@
 // (list, notes, status, bulk invite, CSV export).
 
 import { all, one, q } from './db.js';
-import { bad, notFound, str, int, EMAIL } from './http.js';
+import { HttpError, bad, notFound, str, int, EMAIL } from './http.js';
 
 const PHONE = /^[+\d][\d\s-]{6,}$/;
 export const INTERESTS = ['The brand', 'The product', 'Events', 'Something else'];
@@ -15,8 +15,11 @@ export const pad = (n) => String(n).padStart(4, '0');
  * also requires a name and explicit consent. An email that is already on the list is never overwritten:
  * only blank fields are filled in, and a removed entry is reactivated (they asked again).
  */
+export const waitlistClosed = () => process.env.WAITLIST_OPEN !== '1'; // closed for good unless WAITLIST_OPEN=1 (tests)
+
 export async function joinWaitlist(body) {
   if (body.company) return { honeypot: true }; // bots fill the hidden field
+  if (waitlistClosed()) throw new HttpError(403, 'The waitlist is now closed. Exclusive early access opens on 20 December.');
   const source = SOURCES.includes(body.source) ? body.source : 'landing';
   const strict = source === 'waitlist';
 

@@ -20,6 +20,14 @@ export function initAccess({ copy, config }) {
     input.setAttribute('aria-invalid', state === 'error' && !EMAIL.test(input.value.trim()) ? 'true' : 'false');
   };
 
+  // Signups closed: swap the form for the closed message.
+  fetch('/api/launch', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+    if (!j.waitlistClosed) return;
+    document.getElementById('access-title').textContent = t.closedTitle;
+    document.querySelector('.access__text').textContent = t.closedText;
+    form.remove();
+  }).catch(() => {});
+
   input.addEventListener('input', () => { if (status.dataset.state === 'error') set('', ''); });
 
   form.addEventListener('submit', async (e) => {
