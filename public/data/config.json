@@ -1,5 +1,5 @@
 {
-  "_note": "Site configuration. access.endpoint receives the landing-page email box; it feeds the same list as /waitlist (Admin → Waitlist).",
+  "_note": "Site configuration. access.endpoint receives the landing-page email box; it feeds the same list as /waitlist (Admin \u2192 Waitlist).",
   "access": {
     "endpoint": "/api/waitlist",
     "method": "POST",
@@ -48,8 +48,8 @@
   },
   "packaging": {
     "_note": "Set each to an image path once supplied (e.g. assets/packaging/box.webp). Empty = drawn, labelled placeholder.",
-    "box": "",
-    "tissue": "",
-    "patch": ""
+    "box": "assets/packaging/box.webp?v=1",
+    "tissue": "assets/packaging/tissue.webp?v=1",
+    "patch": "assets/packaging/patch.webp?v=1"
   }
 }

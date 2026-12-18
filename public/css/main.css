@@ -385,3 +385,7 @@ ul, ol { padding: 0; list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* Real packaging photography carries its own lettering: hide the drawn marks and the wax colour behind it. */
+.box__patch:has(img.pack-img) { background: none; overflow: hidden; }
+.box__patch:has(img.pack-img) > .wordmark { display: none; }
