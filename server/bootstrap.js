@@ -103,13 +103,13 @@ export async function refreshCutouts() {
 
 // Comet 001 campaign posters: each article's poster is added once to its product gallery (after its photos), so the
 // poster shows in the product panel. Idempotent via a settings token; a poster the owner removes later stays removed.
-const POSTER_TOKEN = 'posters-1';
+const POSTER_TOKEN = 'posters-2'; // 2: Wabi Sabi's poster arrived
 export async function seedCampaignPosters() {
   if (!process.env.VERCEL && !process.env.CAMPAIGN_SEED) return null;
   const done = await one("SELECT value FROM settings WHERE key = 'campaignPostersSeeded'");
   if (done && done.value === POSTER_TOKEN) return 'already';
   let added = 0, found = 0;
-  for (const slug of ['andromeda', 'araz', 'hiraeth', 'mehr', 'saudade', 'wasl']) {
+  for (const slug of ['andromeda', 'araz', 'hiraeth', 'mehr', 'saudade', 'wasl', 'wabi-sabi']) {
     const p = await one('SELECT id FROM products WHERE slug = $1', [slug]);
     if (!p) continue;
     found++;
@@ -117,7 +117,7 @@ export async function seedCampaignPosters() {
     if (has) continue;
     const next = await one('SELECT coalesce(max(sort), -1) + 1 AS n FROM product_images WHERE product_id = $1', [p.id]);
     await q('INSERT INTO product_images (product_id, url, alt, width, height, sort) VALUES ($1, $2, $3, $4, $5, $6)',
-      [p.id, `/assets/products/${slug}/poster.webp`, `${slug.charAt(0).toUpperCase()}${slug.slice(1)} campaign poster`, 1400, 1750, next.n]);
+      [p.id, `/assets/products/${slug}/poster.webp`, `${slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} campaign poster`, 1400, 1750, next.n]);
     added++;
   }
   if (!found) return 0; // products not there yet (fresh database): try again next start

@@ -1,0 +1,51 @@
+// /collection: every piece in a grid. Clicking one opens the same product panel as the home page.
+import { $ } from './util.js';
+import { loadShop, mountBag, money } from './shop.js';
+import { initDetail } from './detail.js';
+
+const [copy, shop] = await Promise.all([fetch('/data/copy.json').then((r) => r.json()), loadShop()]);
+for (const el of document.querySelectorAll('[data-copy]')) {
+  const v = el.dataset.copy.split('.').reduce((o, k) => o?.[k], copy);
+  if (typeof v === 'string') el.textContent = v;
+}
+for (const el of document.querySelectorAll('[data-copy-attr]')) {
+  const [attr, path] = el.dataset.copyAttr.split(':');
+  const v = path.split('.').reduce((o, k) => o?.[k], copy);
+  if (typeof v === 'string') el.setAttribute(attr, v);
+}
+
+const catalogue = {
+  collection: copy.catalogue.collection, showPrices: shop.shopOpen, currency: shop.currency, shopOpen: shop.shopOpen, locked: Boolean(shop.locked),
+  items: shop.products.map((p) => ({ ...p, meta: p.meta || {} })),
+};
+const noScroll = { stop() {}, start() {} };
+const drawer = mountBag({ toggle: $('#bag-toggle') });
+const dialog = initDetail({ catalogue, copy, scroll: noScroll, access: null, drawer });
+
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const priceText = (p) => (shop.shopOpen && p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
+const sold = (p) => shop.shopOpen && p.variants?.length && !p.variants.some((v) => v.available);
+
+$('#shop-count').textContent = `${catalogue.items.length} pieces`;
+$('#shop-grid').replaceChildren(...catalogue.items.map((p, i) => {
+  const li = el('li', 'card');
+  const btn = el('button', 'card__btn');
+  btn.type = 'button';
+  const gallery = p.gallery || [];
+  const poster = gallery.find((g) => /\/poster\.webp/.test(g.url));
+  const photo = gallery.find((g) => g !== poster);
+  const media = el('div', 'card__media');
+  const main = new Image(); main.src = poster ? poster.url : p.image; main.alt = `${p.name}`; main.width = 1400; main.height = 1750; main.loading = i < 4 ? 'eager' : 'lazy'; main.decoding = 'async';
+  media.append(main);
+  if (photo) { const alt = new Image(); alt.src = photo.url; alt.alt = ''; alt.loading = 'lazy'; alt.decoding = 'async'; media.append(alt); }
+  if (sold(p)) media.append(el('span', 'card__tag ui', 'Sold out'));
+  const info = el('div', 'card__info');
+  info.append(el('span', 'card__name', p.name), el('span', 'card__price', priceText(p)));
+  const meta = [p.meta?.fit, p.editionSize ? `Edition of ${p.editionSize}` : ''].filter(Boolean).join(' · ');
+  if (meta) info.append(el('span', 'card__meta', meta));
+  btn.setAttribute('aria-label', `${p.name}${meta ? `, ${meta}` : ''}. Open details`);
+  btn.append(media, info);
+  btn.addEventListener('click', () => dialog.open(i, btn));
+  li.append(btn);
+  return li;
+}));
