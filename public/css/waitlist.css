@@ -146,3 +146,5 @@ html:has(.waitlist-page) { background: var(--blue); }
   .envelope { display: none !important; }
   .waitlist__stage.is-sealed .letter { opacity: 1; visibility: visible; transform: none; }
 }
+
+.waitlist-page > .policy-links { position: relative; z-index: 2; margin: 0; padding: 1rem var(--gutter); background: var(--ink); color: var(--cream); justify-content: center; }

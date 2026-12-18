@@ -1,0 +1,14 @@
+/* ARSH — policies and contact: plain, readable, no scripts. */
+.policies-page { background: var(--cream); color: var(--ink); }
+html:has(.policies-page) { background: var(--cream); }
+.policies { padding: clamp(7rem, 16vh, 10rem) var(--gutter) clamp(3rem, 9vh, 6rem); max-width: 52rem; }
+.policies__title { font-size: clamp(3.5rem, 11vw, 8rem); color: var(--blue); margin: 0.5rem 0 1.5rem; }
+.policies__nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-bottom: 3rem; }
+.policies__nav a { color: var(--blue); }
+.policies section { padding-top: 2.5rem; border-top: 1px solid rgba(13, 13, 13, 0.28); margin-top: 2.5rem; }
+.policies h2 { font-size: clamp(2rem, 5vw, 3rem); color: var(--blue); margin-bottom: 1rem; }
+.policies p, .policies li { font-size: 1.0625rem; line-height: 1.65; max-width: 42rem; }
+.policies p { margin: 0 0 1rem; }
+.policies ul { padding-left: 1.25rem; display: grid; gap: 0.6rem; }
+.policies a { color: var(--blue); text-decoration: underline; text-underline-offset: 0.2em; }
+.policies-page .header { position: absolute; }

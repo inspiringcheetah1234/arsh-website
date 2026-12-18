@@ -218,3 +218,6 @@ html:has(.page) { background: var(--cream); }
 .lock__row input { min-width: 0; padding: 0.8rem 0.9rem; border: 2px solid currentColor; background: transparent; font: inherit; color: var(--ink); border-radius: 0; }
 .lock__status { min-height: 1.5em; color: var(--ink-soft); }
 @media (max-width: 480px) { .lock__row { grid-template-columns: 1fr; } }
+
+.policy-links { margin: 2.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.6875rem; }
+.policy-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
