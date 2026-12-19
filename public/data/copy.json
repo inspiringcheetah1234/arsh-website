@@ -117,7 +117,9 @@
     "more": "Add your name and size",
     "already": "You are already on the list. We write once, when it opens.",
     "closedTitle": "The waitlist is now closed.",
-    "closedText": "Exclusive access opens on 20 December."
+    "closedText": "Exclusive access opens on 20 December.",
+    "openTitle": "Early access is open.",
+    "openText": "For waitlist members only. Open any piece and enter the email you joined with to unlock prices and ordering."
   },
   "footer": {
     "tag": "Authentic Denim Co.",
@@ -177,6 +179,9 @@
     "closedTitle": "The waitlist is now closed.",
     "closedLede": "Exclusive access opens on {date}.",
     "closedNote": "",
-    "closedEyebrow": "Waitlist"
+    "closedEyebrow": "Waitlist",
+    "openTitle": "Early access is open.",
+    "openLede": "For waitlist members only. Open any piece and enter the email you joined with to unlock prices and ordering.",
+    "openButton": "Enter the collection"
   }
 }

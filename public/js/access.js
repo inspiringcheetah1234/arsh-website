@@ -23,8 +23,8 @@ export function initAccess({ copy, config }) {
   // Signups closed: swap the form for the closed message.
   fetch('/api/launch', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
     if (!j.waitlistClosed) return;
-    document.getElementById('access-title').textContent = t.closedTitle;
-    document.querySelector('.access__text').textContent = t.closedText;
+    document.getElementById('access-title').textContent = j.phase === 'waitlist' ? t.closedTitle : t.openTitle;
+    document.querySelector('.access__text').textContent = j.phase === 'waitlist' ? t.closedText : t.openText;
     form.remove();
   }).catch(() => {});
 

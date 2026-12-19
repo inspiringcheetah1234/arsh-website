@@ -21,7 +21,8 @@ document.title = t.pageTitle;
 // The opening time comes from the server (Admin → Settings → Waitlist), and so does the {date} in the text.
 let launch = null;
 let closed = false;
-try { const r = await api('/api/launch'); closed = Boolean(r.waitlistClosed); if (Date.parse(r.launchAt || '')) launch = { target: Date.parse(r.launchAt), skew: r.now - Date.now() }; } catch { /* no countdown */ }
+let opened = false; // early access (or the full launch) has started: point people into the site
+try { const r = await api('/api/launch'); closed = Boolean(r.waitlistClosed); opened = r.phase !== 'waitlist'; if (Date.parse(r.launchAt || '')) launch = { target: Date.parse(r.launchAt), skew: r.now - Date.now() }; } catch { /* no countdown */ }
 const dateText = launch ? new Date(launch.target).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' }) : 'launch day';
 for (const el of document.querySelectorAll('[data-copy]')) {
   const v = el.dataset.copy.split('.').reduce((o, k) => o?.[k], copy);
@@ -36,8 +37,9 @@ for (const el of document.querySelectorAll('[data-copy-attr]')) {
 
 if (closed) {
   // Signups are closed: no envelope, no form, just the message and the countdown.
-  $('#wl-title').textContent = t.closedTitle;
-  $('.waitlist__lede').textContent = t.closedLede.replace('{date}', dateText);
+  $('#wl-title').textContent = opened ? t.openTitle : t.closedTitle;
+  $('.waitlist__lede').textContent = opened ? t.openLede : t.closedLede.replace('{date}', dateText);
+  if (opened) $('.waitlist__lede').after(Object.assign(document.createElement('a'), { className: 'button', href: '/collection', textContent: t.openButton }));
   document.querySelector('.waitlist__pitch .eyebrow').textContent = t.closedEyebrow;
   document.querySelector('.waitlist__tag')?.remove();
   $('#countdown')?.remove();

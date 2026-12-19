@@ -99,7 +99,6 @@ ul, ol { padding: 0; list-style: none; }
 .header__sound[aria-pressed="true"] .header__sound-bars i:nth-child(3) { animation-delay: -0.8s; }
 @keyframes bars { from { height: 2px; } to { height: 9px; } }
 @media (max-width: 767px) {
-  .header__nav a[href="#collection"] { display: none; }
   .header__sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .header__sound { padding: 0.75rem 0.25rem; }
 }

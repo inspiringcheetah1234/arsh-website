@@ -23,7 +23,7 @@ const drawer = mountBag({ toggle: $('#bag-toggle') });
 const dialog = initDetail({ catalogue, copy, scroll: noScroll, access: null, drawer });
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const priceText = (p) => (shop.shopOpen && p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
+const priceText = (p) => (shop.locked ? copy.catalogue.lockPrice : shop.shopOpen && p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
 const sold = (p) => shop.shopOpen && p.variants?.length && !p.variants.some((v) => v.available);
 
 $('#shop-count').textContent = `${catalogue.items.length} pieces`;
