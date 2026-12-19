@@ -12,6 +12,8 @@ const BASE = process.env.URL || 'http://localhost:4173';
 const CHROME = process.env.CHROMIUM_PATH || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
 const team = JSON.parse(readFileSync(join(HERE, '..', 'public', 'data', 'team.json'), 'utf8'));
 const N = team.members.length;
+const TICKETS = team.members.every((m) => m.ticket); // finished crew tickets: shown whole, in colour
+const K = Math.min(3, N - 2), J = Math.min(5, N - 1); // a middle person, and one to jump to
 const results = [], errors = [];
 const ok = (name, pass, detail = '') => results.push({ name, pass: !!pass, detail: String(detail) });
 const browser = await chromium.launch({ executablePath: CHROME });
@@ -30,28 +32,33 @@ for (const [vp, name] of [[{ width: 1440, height: 900 }, 'desktop'], [{ width: 3
   await p.waitForFunction(() => window.__team);
   await p.waitForTimeout(600);
   ok(`${name}: every member has a card and a tile`, (await p.locator('.member').count()) === N && (await p.locator('.tile').count()) === N);
+  if (TICKETS) ok(`${name}: tickets load, whole and in colour`, await p.evaluate(async () => { const t = [...document.querySelectorAll('.member__ticket')]; await Promise.all(t.map((i) => i.decode())); return t.length > 0 && t.every((i) => { const r = i.getBoundingClientRect(); return i.alt && getComputedStyle(i).filter === 'none' && Math.abs(i.offsetWidth / i.offsetHeight - 0.75) < 0.02 && i.offsetHeight < innerHeight; }); }));
   ok(`${name}: reel is pinned`, await p.evaluate(() => window.__team.pinned()));
-  ok(`${name}: every portrait is black and white with alt text`, await p.evaluate(() => [...document.querySelectorAll('.member__photo img, .tile img')].every((i) => getComputedStyle(i).filter.includes('grayscale(1)') && i.alt.startsWith('Portrait of'))));
-  await p.evaluate(() => window.__team.goTo(3));
-  await settle(p, 3);
-  const centred = await p.evaluate(() => { const r = document.querySelectorAll('.member')[3].getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); });
+  if (!TICKETS) ok(`${name}: every portrait is black and white with alt text`, await p.evaluate(() => [...document.querySelectorAll('.member__photo img, .tile img')].every((i) => getComputedStyle(i).filter.includes('grayscale(1)') && i.alt.startsWith('Portrait of'))));
+  await p.evaluate((k) => window.__team.goTo(k), K);
+  await settle(p, K);
+  const centred = await p.evaluate((k) => { const r = document.querySelectorAll('.member')[k].getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); }, K);
   ok(`${name}: the active card sits in the centre`, centred < 12, centred);
-  ok(`${name}: neighbours are ghosted`, await p.evaluate(() => { const m = document.querySelectorAll('.member'); return Number(m[3].style.opacity) > 0.95 && Number(m[4].style.opacity) < 0.5; }));
-  ok(`${name}: counter follows`, (await p.textContent('#reel-count')).startsWith('04 /'));
+  ok(`${name}: neighbours are ghosted`, await p.evaluate((k) => { const m = document.querySelectorAll('.member'); return Number(m[k].style.opacity) > 0.95 && Number(m[k + 1].style.opacity) < 0.5; }, K));
+  ok(`${name}: counter follows`, (await p.textContent('#reel-count')).startsWith(`0${K + 1} /`));
   await p.screenshot({ path: join(OUT, `team-${name}-reel.png`) });
   ok(`${name}: no name breaks mid-word`, await p.evaluate(() => [...document.querySelectorAll('.member__name')].every((n) => n.scrollWidth <= n.clientWidth + 1 && n.textContent.split(' ').every((w) => { const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects().length <= n.textContent.split(' ').length; }))));
+  if (N >= 4) {
   await p.evaluate(() => document.querySelector('.everyone').scrollIntoView());
   await p.waitForTimeout(500);
   ok(`${name}: grid portraits keep 4:5`, await p.evaluate(() => { const r = document.querySelector('.tile img').getBoundingClientRect(); return Math.abs(r.width / r.height - 0.8) < 0.02; }));
   await p.screenshot({ path: join(OUT, `team-${name}-grid.png`) });
-  await p.locator('.tile').nth(5).click();
-  await settle(p, 5);
-  ok(`${name}: a grid tile jumps to that person`, (await active(p)) === 5);
+  await p.locator('.tile').nth(J).click();
+  await settle(p, J);
+  ok(`${name}: a grid tile jumps to that person`, (await active(p)) === J);
+  } else ok(`${name}: no grid for a small crew`, !(await p.locator('.everyone').isVisible()));
   ok(`${name}: no sideways page scroll`, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   if (name === 'desktop') {
+    await p.evaluate((k) => window.__team.goTo(k), K);
+    await settle(p, K);
     await p.keyboard.press('ArrowRight');
-    await settle(p, 6);
-    ok('desktop: arrow keys step through the reel', (await active(p)) === 6);
+    await settle(p, K + 1);
+    ok('desktop: arrow keys step through the reel', (await active(p)) === K + 1);
   }
   await c.close();
 }

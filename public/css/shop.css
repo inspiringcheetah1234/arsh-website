@@ -4,9 +4,19 @@
 @media (max-width: 767px) { .header__access { display: none; } }
 
 /* ---------------------------------------------------------------- detail panel additions */
-.detail__price { margin: -1.25rem 0 1.5rem; font-size: 0.8125rem; color: var(--ink); }
+.detail__price { margin: -1rem 0 1.5rem; font-size: 1.125rem; letter-spacing: 0.04em; color: var(--ink); }
 .detail__desc { color: var(--ink-soft); font-size: 0.9375rem; margin-bottom: 1.75rem; max-width: 30rem; }
 .detail__desc:empty { display: none; }
+.detail__desc { display: grid; gap: 0.85rem; }
+.detail__desc p { margin: 0; white-space: pre-line; }
+.detail__specs > div[hidden] { display: none; }
+.detail__more { margin-top: 1.75rem; font-size: 0.9375rem; color: var(--ink-soft); }
+.detail__more h3 { margin: 0 0 0.75rem; padding-top: 1.25rem; border-top: 2px solid var(--blue); color: var(--blue); }
+.detail__more ul { margin: 0 0 1.75rem; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
+.detail__more p { margin: 0 0 1rem; }
+@media (min-width: 768px) { /* long texts scroll beside the photo instead of running off the screen */
+  .detail__info { max-height: 100%; overflow-y: auto; padding-right: 1rem; scrollbar-width: thin; }
+}
 .detail__sizes { border: 0; padding: 0; margin: 1.75rem 0 0; }
 .detail__sizes legend { color: var(--blue); margin-bottom: 0.75rem; padding: 0; }
 .sizes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -221,3 +231,6 @@ html:has(.page) { background: var(--cream); }
 
 .policy-links { margin: 2.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.6875rem; }
 .policy-links a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+
+.summary__dispatch { margin: 1.25rem 0; font-size: 0.9375rem; color: var(--ink); }
+.field[hidden], .summary__dispatch[hidden] { display: none; }

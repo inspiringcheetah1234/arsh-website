@@ -33,8 +33,10 @@ export async function createOrder(body, settings, { test = false } = {}) {
     city: str(a.city, { min: 2, max: 80, name: 'City' }),
     province: str(a.province ?? '', { max: 80 }),
     postal: str(a.postal ?? '', { max: 20 }),
-    country: 'Pakistan',
+    country: str(a.country || 'Pakistan', { min: 2, max: 80, name: 'Country' }),
   };
+  const local = address.country.toLowerCase() === 'pakistan';
+  if (!local && !(settings.shippingIntl > 0)) throw bad('Shipping outside Pakistan is not priced yet. Please email studio@arsh.ltd and we will help you order.');
   const certificateName = str(c.certificateName || name, { min: 1, max: 80, name: 'Name for your pieces' });
   const notes = str(c.notes ?? '', { max: 1000 });
   const paymentMethod = body.paymentMethod;
@@ -67,7 +69,7 @@ export async function createOrder(body, settings, { test = false } = {}) {
       lines.push({ ...row, qty });
     }
     const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    const shipping = settings.freeShippingOver > 0 && subtotal >= settings.freeShippingOver ? 0 : settings.shippingFlat;
+    const shipping = !local ? settings.shippingIntl : settings.freeShippingOver > 0 && subtotal >= settings.freeShippingOver ? 0 : settings.shippingFlat;
     const seq = (await t.query("SELECT nextval('order_number_seq')::int AS n")).rows[0].n;
     const number = `${test ? 'TEST' : 'ARSH'}-${seq}`;
     const order = (await t.query(`

@@ -79,8 +79,12 @@ export function resolve(shop, lines = memory) {
   return out;
 }
 
-export function totals(shop, resolved) {
+export function totals(shop, resolved, country = 'Pakistan') {
   const subtotal = resolved.reduce((s, l) => s + l.total, 0);
+  if (country !== 'Pakistan') { // a flat international fee; null until the owner sets one
+    const shipping = shop.shippingIntl > 0 ? shop.shippingIntl : null;
+    return { subtotal, shipping, total: subtotal + (shipping || 0) };
+  }
   const shipping = resolved.length === 0 ? 0 : shop.freeShippingOver > 0 && subtotal >= shop.freeShippingOver ? 0 : shop.shippingFlat;
   return { subtotal, shipping, total: subtotal + shipping };
 }
@@ -134,7 +138,7 @@ export function mountBag({ toggle, onOpen, onClose } = {}) {
     }));
     el.classList.toggle('is-empty', rows.length === 0);
     $('.bag__subtotal').textContent = money(t.subtotal, shop.currency);
-    $('.bag__shipping').textContent = rows.length ? (t.shipping ? money(t.shipping, shop.currency) : 'Complimentary') : '—';
+    $('.bag__shipping').textContent = rows.length ? 'At checkout' : '—';
   };
 
   const updateToggle = () => {

@@ -36,6 +36,7 @@ async function show(o) {
       tl.append(li);
     }
     view.append(tl);
+    if (shop.dispatch && ORDER.indexOf(o.status) < ORDER.indexOf('shipped')) view.append(el('p', 'lede', `Orders are dispatched on ${shop.dispatch}.`));
   }
 
   const grid = el('div', 'order-grid');
@@ -71,7 +72,7 @@ async function show(o) {
   side.append(dl);
   const addr = el('p', 'lede');
   addr.style.marginTop = '0.75rem';
-  addr.textContent = [o.name, o.address.line1, o.address.line2, [o.address.city, o.address.province].filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  addr.textContent = [o.name, o.address.line1, o.address.line2, [o.address.city, o.address.province, o.address.postal].filter(Boolean).join(', '), o.address.country].filter(Boolean).join('\n');
   addr.style.whiteSpace = 'pre-line';
   side.append(el('p', 'ui order-side-label', 'Delivering to'), addr);
   if (o.paymentMethod === 'bank' && o.paymentStatus === 'unpaid' && o.bankDetails) side.append(el('p', 'bank', o.bankDetails));

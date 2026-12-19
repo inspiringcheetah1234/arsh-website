@@ -3,7 +3,7 @@
 import { Router, HttpError, send, readBody, bad, str, int, EMAIL } from './http.js';
 import { all, one, q } from './db.js';
 import { requireAdmin, currentAdmin, verifyPassword, hashPassword, sessionCookie, clearCookie, throttle, clearThrottle } from './auth.js';
-import { getSettings, saveSettings, siteUrl, DEFAULTS } from './settings.js';
+import { getSettings, saveSettings, siteUrl, DEFAULTS, dispatchLabel } from './settings.js';
 import { PREVIEW_COOKIE, EARLY_COOKIE, TEST_COOKIE, TEST_PRICE, PHASES, viewerState, earlyMember, earlyCookieValue, testCookieValue } from './launch.js';
 import { timingSafeEqual } from 'node:crypto';
 import { runReminders } from './reminders.js';
@@ -31,7 +31,7 @@ r.get('/api/shop', async (req) => {
   // Test mode: every piece and size can be ordered; pieces without a price use the test price.
   if (v.test) products = products.map((p) => ({ ...p, price: p.price ?? TEST_PRICE, priceSoon: false, variants: p.variants.map((x) => ({ ...x, available: true, low: false })) }));
   return {
-    __headers: { 'Cache-Control': 'no-store' }, phase: v.phase, locked: v.locked, test: v.test, shopOpen: v.canBuy, currency: s.currency, shippingFlat: s.shippingFlat, freeShippingOver: s.freeShippingOver,
+    __headers: { 'Cache-Control': 'no-store' }, phase: v.phase, locked: v.locked, test: v.test, shopOpen: v.canBuy, currency: s.currency, shippingFlat: s.shippingFlat, shippingIntl: s.shippingIntl, dispatch: dispatchLabel(s), freeShippingOver: s.freeShippingOver,
     paymentMethods: s.paymentMethods.filter((m) => m !== 'safepay' || safepayConfigured()), products,
   };
 });
@@ -321,6 +321,7 @@ r.post('/api/admin/launch', admin(async (req, { admin: a }) => {
   const s = await getSettings();
   const patch = { launchPhase: phase };
   if (phase === 'early' && s.launchPhase !== 'early') patch.earlyOpenedAt = new Date().toISOString();
+  if (phase !== 'waitlist' && s.launchPhase !== phase) patch.shopOpen = true; // opening means people can order; Settings → Shop open still pauses it
   const out = await saveSettings(patch);
   return { phase: out.launchPhase, earlyOpenedAt: out.earlyOpenedAt };
 }));
@@ -332,6 +333,11 @@ r.patch('/api/admin/settings', admin(async (req, { admin: a }) => {
   const patch = {};
   if (b.shopOpen !== undefined) patch.shopOpen = !!b.shopOpen;
   if (b.shippingFlat !== undefined) patch.shippingFlat = int(b.shippingFlat, { min: 0, name: 'Shipping' });
+  if (b.shippingIntl !== undefined) patch.shippingIntl = int(b.shippingIntl, { min: 0, name: 'International shipping' });
+  if (b.dispatchOn !== undefined) {
+    patch.dispatchOn = str(b.dispatchOn, { max: 10 });
+    if (patch.dispatchOn && !(/^\d{4}-\d{2}-\d{2}$/.test(patch.dispatchOn) && Date.parse(patch.dispatchOn))) throw bad('Dispatch date should be a date');
+  }
   if (b.freeShippingOver !== undefined) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, name: 'Free shipping threshold' });
   if (b.paymentMethods !== undefined) {
     const pm = (Array.isArray(b.paymentMethods) ? b.paymentMethods : []).filter((m) => ['cod', 'bank', 'safepay'].includes(m));

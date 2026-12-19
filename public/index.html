@@ -206,7 +206,7 @@
         <p class="ui detail__index" id="detail-index"></p>
         <h2 class="detail__name display" id="detail-name"></h2>
         <p class="detail__price ui" id="detail-price" hidden></p>
-        <p class="detail__desc" id="detail-desc"></p>
+        <div class="detail__desc" id="detail-desc"></div>
         <dl class="detail__specs ui">
           <div><dt data-copy="catalogue.detailFit">Fit</dt><dd id="detail-fit"></dd></div>
           <div><dt data-copy="catalogue.detailFabric">Fabric</dt><dd id="detail-fabric"></dd></div>
@@ -226,8 +226,7 @@
           </table>
           <p data-copy="catalogue.sizeGuideNote">Measurements to follow.</p>
         </details>
-        <p class="detail__care" data-copy="catalogue.care"></p>
-        <form class="lock" id="detail-lock" novalidate hidden>
+                <form class="lock" id="detail-lock" novalidate hidden>
           <p class="lock__price ui"><svg class="lock__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="10" width="16" height="11" fill="currentColor"/></svg><span data-copy="catalogue.lockPrice">Price locked</span></p>
           <button type="button" class="button lock__buy" disabled><svg class="lock__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="10" width="16" height="11" fill="currentColor"/></svg><span data-copy="catalogue.lockBuy">Buy now</span></button>
           <p class="lock__text" data-copy="catalogue.lockText">Early access is for waitlist members. Enter the email you joined with to unlock prices and ordering.</p>
@@ -238,6 +237,8 @@
         <button type="button" class="button" id="detail-add" data-copy="catalogue.add" hidden>Add to bag</button>
         <button type="button" class="button" id="detail-request" data-copy="catalogue.request">Request access</button>
         <p class="detail__status ui" id="detail-status" role="status" aria-live="polite"></p>
+        <div class="detail__more" id="detail-more"></div>
+        <p class="detail__care" id="detail-care" data-copy="catalogue.care"></p>
       </div>
       <button type="button" class="detail__close ui" id="detail-close"><span data-copy="catalogue.close">Close</span></button>
     </div>

@@ -32,7 +32,7 @@ document.title = `${team.reelLabel || 'The team'} — ARSH BY HZK`;
   const slot = $('#footer-instagram');
   const url = config.instagram?.brand;
   if (url) { const a = el('a', null, 'Instagram'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; slot.append(a); }
-  else slot.textContent = 'Instagram — link pending';
+  else slot.hidden = true;
 }
 
 // ---------------------------------------------------------------- cards
@@ -40,7 +40,7 @@ const track = $('#reel-track');
 const grid = $('#everyone-grid');
 const photo = (m, i, cls) => {
   const img = el('img', cls);
-  img.src = m.photo || PLACEHOLDER;
+  img.src = m.ticket || m.photo || PLACEHOLDER;
   img.alt = `Portrait of ${m.name}`;
   img.width = 800; img.height = 1000;
   img.decoding = 'async';
@@ -51,6 +51,14 @@ const photo = (m, i, cls) => {
 
 const cards = members.map((m, i) => {
   const li = el('li', 'member');
+  if (m.ticket) { // a finished crew ticket: the image already carries the name, role and number
+    li.classList.add('member--ticket');
+    const img = el('img', 'member__ticket');
+    img.src = m.ticket; img.alt = `Crew ticket: ${m.name}, ${m.role}`;
+    img.width = 1200; img.height = 1600; img.decoding = 'async'; img.draggable = false;
+    li.append(img);
+    return li;
+  }
   const card = el('article', 'member__card');
   card.setAttribute('aria-label', `${m.name}, ${m.role}`);
   const fig = el('figure', 'member__photo');
@@ -79,6 +87,9 @@ const cards = members.map((m, i) => {
   return li;
 });
 track.append(...cards);
+if (members.some((m) => m.ticket)) $('#reel').classList.add('reel--tickets');
+// A handful of people are all seen in the reel; the grid is only useful for a bigger team.
+$('.everyone').hidden = N < 4;
 
 grid.append(...members.map((m, i) => {
   const li = el('li');

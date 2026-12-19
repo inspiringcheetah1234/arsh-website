@@ -144,6 +144,11 @@ function launchCard(settings) {
     h('h2', {}, 'Website status'),
     h('p', { style: 'margin:.5rem 0 0' }, h('b', {}, `Now: ${current[1]}. `), current[2]),
     phase === 'early' && settings.earlyOpenedAt ? h('p', { class: 'muted', style: 'margin:.5rem 0 0' }, `Early access opened ${new Date(settings.earlyOpenedAt).toLocaleString('en-GB')}. People who join the waitlist after this wait for the public opening.`) : null,
+    phase !== 'waitlist' && !settings.shopOpen ? h('p', { style: 'margin:1rem 0 0' }, h('b', {}, 'Nobody can order: “Shop open” is off. '),
+      owner ? h('button', { class: 'btn', type: 'button', onclick: async () => {
+        try { await api('/api/admin/settings', { method: 'PATCH', body: { shopOpen: true } }); toast('Ordering is on'); viewDashboard(); } catch (err) { fail(err); }
+      } }, 'Turn ordering on') : null) : null,
+    phase !== 'waitlist' && settings.paymentMethods.includes('bank') && /^IBAN:\s*—/m.test(settings.bankDetails) ? h('p', { style: 'margin:1rem 0 0' }, h('b', {}, 'Bank transfer is on, but the bank details are still blank. '), h('a', { href: '#/settings' }, 'Fill them in')) : null,
     owner ? h('div', { class: 'row', style: 'margin-top:1rem;flex-wrap:wrap;gap:.5rem' },
       phase !== 'early' ? btn('Open early access', 'early', 'Open early access now? The whole website becomes visible; prices and buying stay locked except for waitlist members.', phase === 'waitlist') : null,
       phase !== 'open' ? btn('Open to everyone', 'open', 'Open the website to everyone now? Anyone will be able to see prices and order.', phase === 'early') : null,
@@ -323,7 +328,7 @@ function renderOrder(d, prods) {
             h('dt', {}, 'Name'), h('dd', {}, o.name),
             h('dt', {}, 'Email'), h('dd', {}, h('a', { href: `mailto:${o.email}` }, o.email)),
             h('dt', {}, 'Phone'), h('dd', {}, h('a', { href: `tel:${o.phone.replace(/\s/g, '')}` }, o.phone)),
-            h('dt', {}, 'Address'), h('dd', { style: 'white-space:pre-line' }, [a.line1, a.line2, [a.city, a.province, a.postal].filter(Boolean).join(', ')].filter(Boolean).join('\n')),
+            h('dt', {}, 'Address'), h('dd', { style: 'white-space:pre-line' }, [a.line1, a.line2, [a.city, a.province, a.postal].filter(Boolean).join(', '), a.country].filter(Boolean).join('\n')),
             h('dt', {}, 'Payment'), h('dd', {}, { cod: 'Cash on delivery', bank: 'Bank transfer', safepay: 'Card or wallet (Safepay)' }[o.payment_method] || o.payment_method),
             o.safepay_tracker ? [h('dt', {}, 'Safepay'), h('dd', { class: 'mono' }, o.safepay_tracker)] : null,
             o.notes ? [h('dt', {}, 'Notes'), h('dd', {}, o.notes)] : null,
@@ -494,6 +499,8 @@ async function viewSettings() {
   const owner = me.role === 'owner';
   const shopOpen = h('input', { type: 'checkbox', checked: s.shopOpen });
   const shipping = h('input', { type: 'number', min: 0, value: s.shippingFlat });
+  const shippingIntl = h('input', { type: 'number', min: 0, value: s.shippingIntl });
+  const dispatchOn = h('input', { type: 'date', value: s.dispatchOn });
   const free = h('input', { type: 'number', min: 0, value: s.freeShippingOver });
   const cod = h('input', { type: 'checkbox', checked: s.paymentMethods.includes('cod') });
   const bank = h('input', { type: 'checkbox', checked: s.paymentMethods.includes('bank') });
@@ -510,7 +517,7 @@ async function viewSettings() {
     e.preventDefault();
     try {
       await api('/api/admin/settings', { method: 'PATCH', body: {
-        shopOpen: shopOpen.checked, shippingFlat: Number(shipping.value), freeShippingOver: Number(free.value),
+        shopOpen: shopOpen.checked, shippingFlat: Number(shipping.value), shippingIntl: Number(shippingIntl.value), dispatchOn: dispatchOn.value, freeShippingOver: Number(free.value),
         paymentMethods: [cod.checked && 'cod', bank.checked && 'bank', safepayBox.checked && 'safepay'].filter(Boolean), bankDetails: bankDetails.value,
         siteUrl: siteUrl.value.trim(), ownerDisplay: ownerDisplay.value, notifyEmail: notify.value.trim(),
         launchAt: launchAt.value ? new Date(launchAt.value).toISOString() : '', dataBankEmail: dataBank.value.trim(), dataBankAuto: dataBankAuto.checked } });
@@ -529,7 +536,8 @@ async function viewSettings() {
     h('form', { class: 'card stack', onsubmit: save },
       h('h2', { style: 'margin:0' }, 'Shop'),
       h('label', { class: 'check' }, shopOpen, 'Shop open — customers can check out. Off = “Request Access” only.'),
-      h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Shipping (PKR)', shipping), h('label', { class: 'f' }, 'Free shipping over (0 = never)', free)),
+      h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Shipping in Pakistan (PKR)', shipping), h('label', { class: 'f' }, 'International shipping (PKR, 0 = not available)', shippingIntl)),
+      h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Free shipping in Pakistan over (0 = never)', free), h('label', { class: 'f' }, 'Orders dispatched on (empty = not shown)', dispatchOn)),
       h('div', {}, h('p', { class: 'ui muted', style: 'margin-bottom:.5rem' }, 'Payment methods'), h('div', { class: 'row' }, h('label', { class: 'check' }, cod, 'Cash on delivery'), h('label', { class: 'check' }, bank, 'Bank transfer'), h('label', { class: 'check' }, safepayBox, 'Card or wallet (Safepay)')),
         h('p', { class: 'muted', style: 'margin:.5rem 0 0' }, safepay.configured ? `Safepay keys are set (${safepay.env === 'production' ? 'live' : 'sandbox, test payments only'}).` : 'Safepay needs its keys in Vercel (SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY, SAFEPAY_WEBHOOK_SECRET) before it can be switched on.')),
       h('label', { class: 'f' }, 'Bank details (shown for bank transfer)', bankDetails),

@@ -15,7 +15,7 @@ for (const el of document.querySelectorAll('[data-copy-attr]')) {
 }
 
 const catalogue = {
-  collection: copy.catalogue.collection, showPrices: shop.shopOpen, currency: shop.currency, shopOpen: shop.shopOpen, locked: Boolean(shop.locked),
+  collection: copy.catalogue.collection, showPrices: !shop.locked && !shop.offline, phase: shop.phase, currency: shop.currency, shopOpen: shop.shopOpen, locked: Boolean(shop.locked),
   items: shop.products.map((p) => ({ ...p, meta: p.meta || {} })),
 };
 const noScroll = { stop() {}, start() {} };
@@ -23,7 +23,7 @@ const drawer = mountBag({ toggle: $('#bag-toggle') });
 const dialog = initDetail({ catalogue, copy, scroll: noScroll, access: null, drawer });
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const priceText = (p) => (shop.locked ? copy.catalogue.lockPrice : shop.shopOpen && p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
+const priceText = (p) => (shop.locked ? copy.catalogue.lockPrice : p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
 const sold = (p) => shop.shopOpen && p.variants?.length && !p.variants.some((v) => v.available);
 
 $('#shop-count').textContent = `${catalogue.items.length} pieces`;

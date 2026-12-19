@@ -50,6 +50,7 @@
     "add": "Add to bag",
     "chooseSize": "Choose a size.",
     "soldOut": "Sold out",
+    "notOpen": "Ordering is not open yet. Please check back soon.",
     "soldOutRequest": "Sold out — request access",
     "priceSoon": "Price soon",
     "priceSoonRequest": "Price soon — join the waitlist",

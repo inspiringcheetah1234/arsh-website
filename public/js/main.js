@@ -46,7 +46,7 @@ async function boot() {
 
   const [copy, config, shop] = await Promise.all([loadJSON('data/copy.json'), loadJSON('data/config.json'), loadShop()]);
   const catalogue = {
-    collection: copy.catalogue.collection, showPrices: shop.shopOpen, currency: shop.currency, shopOpen: shop.shopOpen, locked: Boolean(shop.locked),
+    collection: copy.catalogue.collection, showPrices: !shop.locked && !shop.offline, phase: shop.phase, currency: shop.currency, shopOpen: shop.shopOpen, locked: Boolean(shop.locked),
     items: shop.products.map((p) => ({ ...p, meta: p.meta || {} })),
   };
   progress.data = 1; report();

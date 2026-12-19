@@ -15,7 +15,20 @@ const METHODS = {
 document.body.append(Object.assign(document.createElement('div'), { className: 'grain' }));
 initGrain();
 
+const setStatus = (state, text) => { status.dataset.state = state; status.textContent = text; };
+
 const shop = await loadShop();
+
+// Country list: names from the browser, Pakistan first.
+const CODES = 'AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI KH CM CA CV CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG KP MK NO OM PW PS PA PG PY PE PH PL PT PR QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VE VN YE ZM ZW'.split(' ');
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const country = $('#f-country');
+country.append(...CODES.map((c) => names.of(c)).sort((a, b) => a.localeCompare(b)).map((n) => new Option(n)));
+const abroad = () => country.value !== 'Pakistan';
+const onCountry = () => { $('#province-pk').hidden = abroad(); $('#province-intl').hidden = !abroad(); setStatus('', ''); render(); };
+country.addEventListener('change', onCountry);
+if (shop.dispatch) { $('#sum-dispatch').textContent = `Orders are dispatched on ${shop.dispatch}.`; $('#sum-dispatch').hidden = false; }
+const NO_RATE = 'Shipping outside Pakistan is not priced yet. Please email studio@arsh.ltd and we will help you order.';
 
 function render() {
   const rows = resolve(shop).filter((r) => r.variant.available);
@@ -33,9 +46,11 @@ function render() {
     li.querySelector(':scope > p.ui').textContent = money(r.total, shop.currency);
     return li;
   }));
-  const t = totals(shop, rows);
+  const t = totals(shop, rows, country.value);
   $('#sum-subtotal').textContent = money(t.subtotal, shop.currency);
-  $('#sum-shipping').textContent = t.shipping ? money(t.shipping, shop.currency) : 'Complimentary';
+  if (t.shipping === null) setStatus('error', NO_RATE);
+  place.disabled = t.shipping === null;
+  $('#sum-shipping').textContent = t.shipping === null ? 'On request' : t.shipping ? money(t.shipping, shop.currency) : 'Complimentary';
   $('#sum-total').textContent = money(t.total, shop.currency);
   return rows;
 }
@@ -51,11 +66,9 @@ $('#payment-methods').replaceChildren(...shop.paymentMethods.filter((m) => METHO
   return label;
 }));
 
-render();
+onCountry();
 bag.on(render);
 form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid') === 'true') e.target.setAttribute('aria-invalid', 'false'); });
-
-const setStatus = (state, text) => { status.dataset.state = state; status.textContent = text; };
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -84,7 +97,7 @@ form.addEventListener('submit', async (e) => {
         paymentMethod: v('paymentMethod'),
         customer: {
           name: v('name'), email: v('email'), phone: v('phone'), certificateName: v('certificateName') || v('name'), notes: v('notes'),
-          address: { line1: v('line1'), line2: v('line2'), city: v('city'), province: v('province'), postal: v('postal') },
+          address: { line1: v('line1'), line2: v('line2'), city: v('city'), province: abroad() ? v('region') : v('province'), postal: v('postal'), country: country.value },
         },
       },
     });

@@ -2,6 +2,22 @@
 import { $ } from './util.js';
 import { bag, money } from './shop.js';
 
+/** Admin descriptions are plain text: the story, then "Details" (one per line), then "Care". Lines still holding an unfilled [blank] are left out. */
+export function parseDescription(text) {
+  const out = { story: [], details: [], care: [] };
+  let part = 'story';
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim().replace(/^\[(\d+ pieces only)\]$/i, '$1');
+    const head = /^(details|care):?$/i.exec(line);
+    if (head) { part = head[1].toLowerCase(); continue; }
+    if (/\[[^\]]*\]/.test(line)) continue;
+    if (part === 'story') { if (line) (out.story.at(-1) ?? (out.story.push([]), out.story.at(-1))).push(line); else if (out.story.at(-1)?.length) out.story.push([]); } else if (line) out[part].push(line);
+  }
+  out.story = out.story.filter((p) => p.length).map((p) => p.join('\n'));
+  return out;
+}
+const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+
 /** Catalogue detail panel (native <dialog>: focus trap + Escape for free). Size choice + add to bag. */
 export function initDetail({ catalogue, copy, scroll, access, drawer }) {
   const dlg = $('#detail');
@@ -122,24 +138,34 @@ export function initDetail({ catalogue, copy, scroll, access, drawer }) {
       show(shots[0]);
       el.index.textContent = `No. ${String(i + 1).padStart(2, '0')} / ${String(catalogue.items.length).padStart(2, '0')}${item.article ? ` — ${item.article}` : ''}`;
       el.name.textContent = item.name;
-      el.desc.textContent = item.description || '';
+      const d = parseDescription(item.description);
+      el.desc.replaceChildren(...d.story.map((p) => make('p', '', p)));
+      const more = [];
+      if (d.details.length) { const ul = make('ul'); ul.append(...d.details.map((x) => make('li', '', x))); more.push(make('h3', 'ui', 'Details'), ul); }
+      if (d.care.length) more.push(make('h3', 'ui', 'Care'), ...d.care.map((x) => make('p', '', x)));
+      $('#detail-more').replaceChildren(...more);
+      $('#detail-care').hidden = d.care.length > 0; // the general care line only when the piece has none of its own
       el.fit.textContent = item.meta?.fit || '—';
       el.fabric.textContent = item.meta?.fabric || '—';
       el.wash.textContent = item.meta?.wash || '—';
       el.edition.textContent = item.editionSize ? `${copy.catalogue.editionOf} ${item.editionSize}` : '—';
+      for (const k of ['fit', 'fabric', 'wash', 'edition']) el[k].parentElement.hidden = el[k].textContent === '—';
       const canBuy = catalogue.shopOpen && item.variants?.some((v) => v.available);
       el.price.hidden = !(catalogue.showPrices && (item.price != null || item.priceSoon));
       el.price.textContent = item.price != null ? money(item.price, catalogue.currency) : item.priceSoon ? copy.catalogue.priceSoon : '';
       el.sizesWrap.hidden = !catalogue.shopOpen || !item.variants?.length || item.priceSoon;
       el.add.hidden = !canBuy;
-      el.request.hidden = canBuy || catalogue.locked;
+      // Once early access is open the waitlist is closed, so there is nothing to request: say why it cannot be bought instead.
+      const launched = catalogue.phase === 'early' || catalogue.phase === 'open';
+      el.request.hidden = canBuy || catalogue.locked || launched;
       el.lock.hidden = !catalogue.locked;
       if (catalogue.locked) $('#lock-status').textContent = '';
       el.request.textContent = !catalogue.shopOpen ? copy.catalogue.request : item.priceSoon ? copy.catalogue.priceSoonRequest : copy.catalogue.soldOutRequest;
-      el.status.textContent = '';
+      el.status.textContent = !launched || canBuy || catalogue.locked ? '' : !catalogue.shopOpen ? copy.catalogue.notOpen : item.priceSoon ? copy.catalogue.priceSoon : copy.catalogue.soldOut;
       if (catalogue.shopOpen) renderSizes(item);
       scroll.stop();
       dlg.showModal();
+      $('.detail__info').scrollTop = 0; $('.detail__inner').scrollTop = 0;
       $('#detail-close').focus();
     },
   };

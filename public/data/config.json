@@ -1,12 +1,12 @@
 {
-  "_note": "Site configuration. access.endpoint receives the landing-page email box; it feeds the same list as /waitlist (Admin \u2192 Waitlist).",
+  "_note": "Site configuration. access.endpoint receives the landing-page email box; it feeds the same list as /waitlist (Admin → Waitlist).",
   "access": {
     "endpoint": "/api/waitlist",
     "method": "POST",
     "stubDelayMs": 700
   },
   "instagram": {
-    "brand": "",
+    "brand": "https://www.instagram.com/thearshshop",
     "founder": ""
   },
   "hero": {

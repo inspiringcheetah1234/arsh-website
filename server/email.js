@@ -2,6 +2,7 @@
 // with neither set it only records to email_log (admin → Settings → Email log), so nothing leaves the machine in development.
 
 import { q } from './db.js';
+import { dispatchLabel } from './settings.js';
 import { EMAIL_LOGO_PNG } from './email-logo.js';
 
 const money = (n, c = 'PKR') => `${c} ${Number(n).toLocaleString('en-PK')}`;
@@ -64,6 +65,7 @@ const label = 'font-size:11px;letter-spacing:.16em;text-transform:uppercase';
 const orderLink = (order, base) => `${base}/order?n=${encodeURIComponent(order.number)}`;
 
 export function orderConfirmation(order, items, settings, base) {
+  const dispatch = dispatchLabel(settings);
   const lines = items.map((i) => `  ${i.name} (${i.article}) — size ${i.size} × ${i.quantity}   ${money(i.unit_price * i.quantity, order.currency)}`).join('\n');
   const pay = order.payment_method === 'bank'
     ? `\nPayment: bank transfer\n${settings.bankDetails}\n`
@@ -83,13 +85,14 @@ export function orderConfirmation(order, items, settings, base) {
 <p style="margin:0 0 6px;${label}">Order ${esc(order.number)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid #0D0D0D">${rows}${sum('Subtotal', order.subtotal)}${sum('Shipping', order.shipping)}${sum('Total', order.total, true)}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr><td style="background:#2B3DB0;color:#F6ECE1;padding:20px 24px"><div style="${label};margin-bottom:6px">${esc(payTitle)}</div><div style="font-size:14px">${payNote}</div></td></tr></table>
+${dispatch ? `<p style="margin:0 0 22px;font-weight:700">Orders are dispatched on ${dispatch}.</p>` : ''}
 <p style="margin:0 0 22px">Each piece is registered to you before it leaves Lahore. Scan the code inside to see it.</p>
 ${button(orderLink(order, base), 'Track your order')}
 <p style="margin:0;font-weight:700">— ARSH</p>` });
   return {
     to: order.email,
     subject: `ARSH — order ${order.number} received`,
-    text: `${order.name},\n\nThank you. Your order ${order.number} has been received.\n\n${lines}\n\n  Subtotal  ${money(order.subtotal, order.currency)}\n  Shipping  ${money(order.shipping, order.currency)}\n  Total     ${money(order.total, order.currency)}\n${pay}\nEach piece is registered to you before it leaves Lahore. Scan the code inside to see it.\n\nTrack your order: ${orderLink(order, base)}\n\nARSH BY HZK`,
+    text: `${order.name},\n\nThank you. Your order ${order.number} has been received.\n\n${lines}\n\n  Subtotal  ${money(order.subtotal, order.currency)}\n  Shipping  ${money(order.shipping, order.currency)}\n  Total     ${money(order.total, order.currency)}\n${pay}${dispatch ? `\nOrders are dispatched on ${dispatch}.\n` : ''}\nEach piece is registered to you before it leaves Lahore. Scan the code inside to see it.\n\nTrack your order: ${orderLink(order, base)}\n\nARSH BY HZK`,
     html,
   };
 }

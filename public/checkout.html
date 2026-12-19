@@ -40,20 +40,22 @@
           <div class="fields">
             <div class="field field--full"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required></div>
             <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
-            <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+92 3xx xxxxxxx" required></div>
+            <div class="field"><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="With country code" required></div>
           </div>
         </fieldset>
         <fieldset class="form-section">
           <legend class="ui">Delivery</legend>
           <div class="fields">
+            <div class="field field--full"><label for="f-country">Country</label><select id="f-country" name="country" autocomplete="country-name"><option>Pakistan</option></select></div>
             <div class="field field--full"><label for="f-line1">Address</label><input id="f-line1" name="line1" autocomplete="address-line1" required></div>
             <div class="field field--full"><label for="f-line2">Apartment, area (optional)</label><input id="f-line2" name="line2" autocomplete="address-line2"></div>
             <div class="field"><label for="f-city">City</label><input id="f-city" name="city" autocomplete="address-level2" required></div>
-            <div class="field"><label for="f-province">Province</label>
+            <div class="field" id="province-pk"><label for="f-province">Province</label>
               <select id="f-province" name="province" autocomplete="address-level1">
                 <option value="">—</option><option>Punjab</option><option>Sindh</option><option>Khyber Pakhtunkhwa</option><option>Balochistan</option><option>Islamabad Capital Territory</option><option>Gilgit-Baltistan</option><option>Azad Jammu and Kashmir</option>
               </select></div>
-            <div class="field"><label for="f-postal">Postal code (optional)</label><input id="f-postal" name="postal" autocomplete="postal-code" inputmode="numeric"></div>
+            <div class="field" id="province-intl" hidden><label for="f-region">State or region</label><input id="f-region" name="region" autocomplete="address-level1" maxlength="80"></div>
+            <div class="field"><label for="f-postal">Postal code (optional)</label><input id="f-postal" name="postal" autocomplete="postal-code"></div>
           </div>
         </fieldset>
         <fieldset class="form-section">
@@ -80,6 +82,7 @@
           <div><dt>Shipping</dt><dd id="sum-shipping"></dd></div>
           <div class="grand"><dt>Total</dt><dd id="sum-total"></dd></div>
         </dl>
+        <p class="summary__dispatch" id="sum-dispatch" hidden></p>
         <button class="button ui" type="submit" id="place">Place order</button>
         <p class="form-status ui" id="checkout-status" role="status" aria-live="polite"></p>
       </aside>

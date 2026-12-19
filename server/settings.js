@@ -6,8 +6,10 @@ export const DEFAULTS = {
   shopOpen: true,                 // false = "Request Access" mode, no checkout
   currency: 'PKR',
   shippingFlat: 500,              // PKR
-  freeShippingOver: 0,            // 0 = never free
-  paymentMethods: ['cod', 'bank'],
+  shippingIntl: 0,                // PKR, orders outside Pakistan; 0 = not set yet, so those orders cannot be placed
+  freeShippingOver: 0,            // 0 = never free (orders within Pakistan only)
+  dispatchOn: '2026-12-31',       // YYYY-MM-DD: shown at checkout, on the order page and in the order email until that day has passed; '' = nothing
+  paymentMethods: ['bank'],
   bankDetails: 'Bank: —\nAccount title: —\nIBAN: —\nPlease use your order number as the reference.',
   siteUrl: '',                    // e.g. https://arsh.pk — used in QR codes and emails; falls back to SITE_URL env / request host
   ownerDisplay: 'first-initial',  // how the owner shows on a piece page: 'full' | 'first-initial' | 'first'
@@ -18,6 +20,13 @@ export const DEFAULTS = {
   dataBankEmail: '',              // every waitlist signup is also emailed here, and the admin can email the full list here
   dataBankAuto: true,             // copy each new signup to dataBankEmail automatically
 };
+
+/** "31 December 2026" until that day is over in Pakistan, then ''. */
+export function dispatchLabel(settings, now = Date.now()) {
+  const end = Date.parse(`${settings.dispatchOn}T23:59:59+05:00`);
+  if (!settings.dispatchOn || !(end >= now)) return '';
+  return new Date(`${settings.dispatchOn}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
 
 export async function getSettings() {
   const rows = await all('SELECT key, value FROM settings');
