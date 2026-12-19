@@ -148,3 +148,5 @@ html:has(.waitlist-page) { background: var(--blue); }
 }
 
 .waitlist-page > .policy-links { position: relative; z-index: 2; margin: 0; padding: 1rem var(--gutter); background: var(--ink); color: var(--cream); justify-content: center; }
+
+.waitlist__lede + .button { margin-top: 1.5rem; }

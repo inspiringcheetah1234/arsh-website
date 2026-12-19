@@ -322,6 +322,8 @@ ul, ol { padding: 0; list-style: none; }
 .founder__handle { color: var(--orbit); }
 .founder__place { margin: 1rem 0 2.25rem; color: var(--ink-soft); }
 .founder__lines { display: grid; gap: 1rem; max-width: 30rem; font-size: 1.0625rem; color: var(--ink); }
+.founder__lines p { white-space: pre-line; }
+.founder__lines p:last-child { margin-top: 0.75rem; font-weight: 600; }
 .founder__link { margin-top: 2.25rem; color: var(--blue); }
 .founder__link a { border-bottom: 2px solid currentColor; padding-bottom: 0.2rem; }
 .founder__link .pending { color: var(--ink-soft); }

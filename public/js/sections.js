@@ -109,7 +109,9 @@ export async function initFounder({ copy, config }) {
 
   const link = $('#founder-link');
   link.replaceChildren(socialLink(config.instagram?.founder, copy.founder.instagramLabel));
+  link.hidden = !config.instagram?.founder; // no "link pending" on the live site
   $('#footer-instagram').replaceChildren(socialLink(config.instagram?.brand, copy.footer.instagram));
+  $('#footer-instagram').hidden = !config.instagram?.brand;
 
   const src = config.founder?.portrait;
   if (src) {
