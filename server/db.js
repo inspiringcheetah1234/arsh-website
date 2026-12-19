@@ -61,7 +61,11 @@ export function db() {
       const schema = await readFile(join(ROOT, 'server', 'schema.sql'), 'utf8');
       await conn.exec(schema);
       ready = Promise.resolve(conn); // the owner sync below queries through db(), so it must see the finished connection
-      try { const { syncOwnerFromEnv, resetWaitlistFromEnv, moveLaunchDate, setAndromedaEdition, seedCollection, refreshCutouts, seedCampaignPosters } = await import('./bootstrap.js'); await syncOwnerFromEnv(); await resetWaitlistFromEnv(); await moveLaunchDate(); await seedCollection(); await setAndromedaEdition(); await refreshCutouts(); await seedCampaignPosters(); } catch (err) { console.error('[bootstrap]', err.message); }
+      const steps = await import('./bootstrap.js');
+      // Each one-time step stands alone: one failing must not stop the others.
+      for (const name of ['syncOwnerFromEnv', 'resetWaitlistFromEnv', 'moveLaunchDate', 'seedCollection', 'setAndromedaEdition', 'refreshCutouts', 'seedCampaignPosters']) {
+        try { await steps[name](); } catch (err) { console.error(`[bootstrap] ${name}:`, err.message); }
+      }
       return conn;
     })().catch((err) => { ready = null; throw err; });
   }
