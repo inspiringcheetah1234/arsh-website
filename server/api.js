@@ -16,7 +16,7 @@ import {
 } from './pieces.js';
 import { readRaw, uploadImage, updateImage, reorderImages, deleteImage, listImages } from './images.js';
 import { storageKind } from './storage.js';
-import { sendEmail, orderConfirmation, orderShipped, newOrderAlert, waitlistWelcome, waitlistInvite, waitlistAlert, waitlistDataBank, waitlistDataBankExport, waitlistBroadcast } from './email.js';
+import { sendEmail, orderConfirmation, orderShipped, newOrderAlert, waitlistWelcome, waitlistInvite, waitlistAlert, waitlistDataBank, waitlistDataBankExport, waitlistBroadcast, withBulkSender, isSendLimit } from './email.js';
 import { waitlistClosed, joinWaitlist, listWaitlist, updateEntry, deleteEntry, inviteEntries, waitlistCsv, resetWaitlist, sendBroadcast } from './waitlist.js';
 
 const r = new Router();
@@ -400,7 +400,7 @@ r.post('/api/admin/waitlist/broadcast', admin(async (req) => {
   }
   const id = str(b.id, { min: 6, max: 40, name: 'Broadcast id' }).replace(/[^\w-]/g, '');
   const audience = b.audience === 'all' ? 'all' : 'waiting';
-  return sendBroadcast({ id, subject, message, audience, base, dryRun: Boolean(b.dryRun) }, sendEmail, waitlistBroadcast);
+  return withBulkSender((send) => sendBroadcast({ id, subject, message, audience, base, dryRun: Boolean(b.dryRun), skip: b.skip }, send, waitlistBroadcast, isSendLimit));
 }));
 r.post('/api/admin/waitlist/invite', admin(async (req) => {
   const { invited, skipped } = await inviteEntries((await readBody(req)).ids);

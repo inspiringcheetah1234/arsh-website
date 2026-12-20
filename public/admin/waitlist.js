@@ -55,18 +55,28 @@ export async function viewWaitlist(ctx, qs) {
     const body = { ...content(), audience: audienceIn.value, id };
     sendBtn.disabled = true; bcStatus.textContent = '';
     try {
-      const { count } = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, dryRun: true } });
-      if (!count) { bcStatus.textContent = 'Nobody to send to.'; return; }
-      if (!confirm(`Send "${body.subject}" to ${count} ${count === 1 ? 'person' : 'people'} now? This cannot be undone.`)) return;
-      let sent = 0, failed = 0;
-      for (let guard = 0; guard < 400; guard++) {
-        bcStatus.textContent = `Sending… ${sent} of ${count}`;
-        const r = await api('/api/admin/waitlist/broadcast', { method: 'POST', body });
-        sent += r.sent; failed = r.failed;
-        if (!r.remaining || !r.sent) break;
+      const { count, already } = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, dryRun: true } });
+      if (!count) { bcStatus.textContent = already ? `All ${already} people already have this message.` : 'Nobody to send to.'; return; }
+      if (!confirm(`Send "${body.subject}" to ${count} ${count === 1 ? 'person' : 'people'} now?${already ? ` ${already} already got it and will be skipped.` : ''} This cannot be undone.`)) return;
+      let sent = 0, left = count, error = '', limited = false, misses = 0;
+      const skip = [];
+      while (left > 0) {
+        bcStatus.textContent = `Sending… ${sent} of ${count}. Keep this page open.`;
+        let r;
+        try { r = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, skip } }); misses = 0; }
+        catch (err) { // a slow or dropped call: whoever was sent is recorded, so it is safe to carry on
+          if (++misses >= 3) { error = err.message; break; }
+          continue;
+        }
+        sent += r.sent; left = r.remaining; skip.push(...r.failedIds);
+        if (r.error) error = r.error;
+        if (r.limited) { limited = true; break; }
       }
-      if (!failed) bcId = null;
-      bcStatus.textContent = failed ? `Sent ${sent} of ${count}. ${failed} failed; press Send again to retry only those.` : `Sent to ${sent} ${sent === 1 ? 'person' : 'people'}.`;
+      const missed = count - sent;
+      if (!missed) bcId = null;
+      bcStatus.textContent = !missed ? `Sent to ${sent} ${sent === 1 ? 'person' : 'people'}.`
+        : limited ? `Sent ${sent} of ${count}, then your email provider stopped it: sending limit reached. Send the same subject again in 24 hours and only the other ${missed} will get it. (${error})`
+          : `Sent ${sent} of ${count}. ${missed} not sent${error ? `: ${error}` : ''}. Press Send again to reach only those.`;
       toast(`Emailed ${sent} of ${count}`);
     } catch (err) { fail(err); } finally { sendBtn.disabled = false; }
   });

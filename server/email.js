@@ -9,26 +9,38 @@ const money = (n, c = 'PKR') => `${c} ${Number(n).toLocaleString('en-PK')}`;
 
 let smtp = null;
 async function smtpTransport() {
-  if (smtp) return smtp;
+  if (!smtp) smtp = await makeTransport();
+  return smtp;
+}
+async function makeTransport(extra = {}) {
   const { default: nodemailer } = await import('nodemailer');
-  smtp = process.env.SMTP_HOST === 'json' // tests only: build the message, send nothing
+  return process.env.SMTP_HOST === 'json' // tests only: build the message, send nothing
     ? nodemailer.createTransport({ jsonTransport: true })
     : nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com', port: Number(process.env.SMTP_PORT || 465), secure: Number(process.env.SMTP_PORT || 465) === 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, ...extra,
     });
-  return smtp;
 }
+
+/** For sending to a list: one signed-in connection for the whole batch (Gmail slows down or refuses a fresh sign-in per email). */
+export async function withBulkSender(fn) {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return fn(sendEmail);
+  const transport = await makeTransport({ pool: true, maxConnections: 1, maxMessages: Infinity });
+  try { return await fn((mail) => sendEmail(mail, transport)); } finally { transport.close(); }
+}
+
+/** True when the mail provider refuses because of a sending limit: carrying on would only fail for everyone else too. */
+export const isSendLimit = (status) => /\b5\.4\.5\b|\b4\.7\.0\b|\b429\b|limit exceeded|sending limit|too many login|rate limit/i.test(status);
 
 // Sends through (1) SMTP, e.g. a Google Workspace mailbox, when SMTP_USER + SMTP_PASS are set, else (2) Resend when RESEND_API_KEY is set,
 // else only records the message in email_log.
-export async function sendEmail({ to, subject, text, html, attachments }) {
+export async function sendEmail({ to, subject, text, html, attachments }, transport) {
   let status = 'logged';
   const logo = html?.includes('cid:arsh-logo');
   const from = process.env.EMAIL_FROM || (process.env.SMTP_USER ? `ARSH <${process.env.SMTP_USER}>` : 'ARSH <orders@example.com>');
   if (to && ((process.env.SMTP_USER && process.env.SMTP_PASS) || process.env.SMTP_HOST === 'json')) {
     try {
-      const t = await smtpTransport();
+      const t = transport || await smtpTransport();
       await t.sendMail({ from, to, subject, text, ...(html ? { html } : {}),
         attachments: [
           ...(attachments || []).map((a) => ({ filename: a.filename, content: a.content, encoding: 'base64' })),

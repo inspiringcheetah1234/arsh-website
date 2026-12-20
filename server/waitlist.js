@@ -120,26 +120,40 @@ export async function resetWaitlist() {
 }
 
 /**
- * Sends a message to the list in batches (a serverless call has a time limit, so the admin page calls this repeatedly with the same
- * broadcast id until `remaining` is 0). Each person is recorded in email_events as 'bc-<id>', so nobody is emailed twice.
+ * Sends a message to the list in batches (a serverless call has a time limit, so each call stops after `budget` ms and the admin page
+ * calls again until `remaining` is 0). Nobody gets the same message twice: each person is recorded in email_events as 'bc-<id>', and
+ * anyone the email log shows as already sent this subject in the last 7 days is skipped, even if the page was reloaded in between.
+ * Stops at once when the mail provider says its sending limit is reached (`limited`).
  */
-export async function sendBroadcast({ id, subject, message, audience, base, limit = 40, dryRun = false }, send, build) {
+export async function sendBroadcast({ id, subject, message, audience, base, limit = 40, budget = 18000, dryRun = false, skip = [] }, send, build, isLimit = () => false) {
   const statuses = audience === 'all' ? ['waiting', 'invited'] : ['waiting'];
   const kind = `bc-${id}`;
-  const rows = await all(`SELECT w.* FROM waitlist w
-    WHERE w.status = ANY($1::text[]) AND NOT EXISTS (SELECT 1 FROM email_events e WHERE e.waitlist_id = w.id AND e.kind = $2)
-    ORDER BY w.number LIMIT ${dryRun ? 100000 : limit + 1}`, [statuses, kind]);
-  if (dryRun) return { count: rows.length };
-  const batch = rows.slice(0, limit);
-  let sent = 0, failed = 0;
-  for (const entry of batch) {
+  const tried = (Array.isArray(skip) ? skip : []).map(Number).filter(Number.isInteger); // failed earlier in this run: not tried again until the next press
+  const got = `(EXISTS (SELECT 1 FROM email_events e WHERE e.waitlist_id = w.id AND e.kind = $2)
+      OR EXISTS (SELECT 1 FROM email_log l WHERE lower(l.recipient) = lower(w.email) AND l.subject LIKE $3 AND l.status = 'sent' AND l.created_at > now() - interval '7 days'))`;
+  const args = [statuses, kind, subject.replace(/[\\%_]/g, '\\$&').replace(/\{name\}/gi, '%')] // {name} differs per person;
+  if (dryRun) {
+    return one(`SELECT count(*) FILTER (WHERE NOT ${got})::int AS count, count(*) FILTER (WHERE ${got})::int AS already FROM waitlist w WHERE w.status = ANY($1::text[])`, args);
+  }
+  const where = `w.status = ANY($1::text[]) AND NOT ${got} AND NOT (w.id = ANY($4::int[]))`;
+  const rows = await all(`SELECT w.* FROM waitlist w WHERE ${where} ORDER BY w.number LIMIT ${Number(limit)}`, [...args, tried]);
+  const stopAt = Date.now() + budget;
+  const failedIds = [];
+  let sent = 0, error = '', limited = false;
+  for (const entry of rows) {
+    if (Date.now() > stopAt) break;
     const status = await send(build(entry, { subject, message, base }));
     if (status === 'sent' || status === 'logged') {
       await q('INSERT INTO email_events (waitlist_id, kind) VALUES ($1, $2) ON CONFLICT DO NOTHING', [entry.id, kind]);
       sent++;
-    } else failed++;
+    } else {
+      error = status.replace(/^failed /, '');
+      if (isLimit(status)) { limited = true; break; }
+      failedIds.push(entry.id);
+    }
   }
-  return { sent, failed, remaining: rows.length > limit ? 1 : (failed ? failed : 0) };
+  const { n } = await one(`SELECT count(*)::int AS n FROM waitlist w WHERE ${where}`, [...args, [...tried, ...failedIds]]);
+  return { sent, failed: failedIds.length, failedIds, remaining: n, error, limited };
 }
 
 /** Hard delete: for "please remove me" requests. */
