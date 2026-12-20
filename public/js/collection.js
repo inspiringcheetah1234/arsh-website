@@ -35,7 +35,11 @@ $('#shop-grid').replaceChildren(...catalogue.items.map((p, i) => {
   const poster = gallery.find((g) => /\/poster\.webp/.test(g.url));
   const photo = gallery.find((g) => g !== poster && !/poster/.test(g.url));
   const media = el('div', 'card__media');
-  const main = new Image(); main.src = `/assets/products/${p.slug}/poster.webp`; main.onerror = () => { main.onerror = null; main.src = poster ? poster.url : p.image; }; main.alt = `${p.name}`; main.width = 1400; main.height = 1750; main.loading = i < 4 ? 'eager' : 'lazy'; main.decoding = 'async';
+  const main = new Image(); 
+  // The cover, then the older poster, then whatever the admin has.
+  const covers = [`/assets/covers/${p.slug}.webp`, `/assets/products/${p.slug}/poster.webp`, ...(poster ? [poster.url] : []), p.image];
+  main.src = covers.shift(); main.onerror = () => { if (covers.length) main.src = covers.shift(); else main.onerror = null; };
+  main.alt = `${p.name}`; main.width = 1200; main.height = 1500; main.loading = i < 4 ? 'eager' : 'lazy'; main.decoding = 'async';
   media.append(main);
   if (photo) { const alt = new Image(); alt.src = photo.url; alt.alt = ''; alt.loading = 'lazy'; alt.decoding = 'async'; media.append(alt); }
   if (sold(p)) media.append(el('span', 'card__tag ui', 'Sold out'));

@@ -169,7 +169,7 @@ ul, ol { padding: 0; list-style: none; }
 .lookbook__item img { display: block; width: 100%; height: auto; }
 @media (max-width: 760px) {
   .lookbook { padding: 5rem var(--gutter) 4rem; }
-  .lookbook__grid { grid-template-columns: 1fr 1fr; }
+  .lookbook__grid { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; }
   .lookbook__item--wide { grid-column: 1 / -1; }
 }
 
