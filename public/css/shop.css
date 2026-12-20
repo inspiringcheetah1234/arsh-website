@@ -17,7 +17,8 @@
 @media (min-width: 768px) { /* long texts scroll beside the photo instead of running off the screen */
   .detail__info { max-height: 100%; overflow-y: auto; padding-right: 1rem; scrollbar-width: thin; }
 }
-.detail__sizes { border: 0; padding: 0; margin: 1.75rem 0 0; }
+.detail__specs { margin-bottom: 1.75rem; }
+.detail__sizes { border: 0; padding: 0; margin: 0 0 1.75rem; }
 .detail__sizes legend { color: var(--blue); margin-bottom: 0.75rem; padding: 0; }
 .sizes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .size { position: relative; }
@@ -33,7 +34,6 @@
 .size.is-out span { color: rgba(43, 61, 176, 0.45); border-color: rgba(43, 61, 176, 0.3); text-decoration: line-through; }
 .size.is-out input { cursor: not-allowed; }
 .detail__status { min-height: 1.5em; margin-top: 0.85rem; color: var(--ink-soft); }
-.detail__size { margin: 1.25rem 0 1.75rem; }
 
 /* ---------------------------------------------------------------- bag drawer: Deep Space night page */
 .bag {
