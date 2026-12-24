@@ -1,5 +1,7 @@
 // Shop client: catalogue from the API, the bag (kept in this browser), and the bag drawer.
 
+import { track } from './track.js';
+
 const KEY = 'arsh.bag.v1';
 let shopPromise = null;
 const listeners = new Set();
@@ -52,12 +54,15 @@ let memory = read();
 export const bag = {
   lines: () => memory,
   count: () => memory.reduce((s, l) => s + l.quantity, 0),
+  /** Returns false when the size is already at its limit of 5 and nothing was added. */
   add(variantId, quantity = 1) {
     const lines = memory.map((l) => ({ ...l }));
     const hit = lines.find((l) => l.variantId === variantId);
+    if (hit?.quantity >= 5) return false;
     if (hit) hit.quantity = Math.min(5, hit.quantity + quantity);
     else lines.push({ variantId, quantity });
     write(lines);
+    return true;
   },
   set(variantId, quantity) {
     write(memory.map((l) => (l.variantId === variantId ? { ...l, quantity } : l)).filter((l) => l.quantity > 0));
@@ -132,7 +137,9 @@ export function mountBag({ toggle, onOpen, onClose } = {}) {
       li.querySelector('.bag__price').textContent = money(r.total, shop.currency);
       const [minus, plus] = li.querySelectorAll('.bag__qty button');
       minus.addEventListener('click', () => bag.set(r.variantId, r.quantity - 1));
-      plus.addEventListener('click', () => bag.set(r.variantId, Math.min(5, r.quantity + 1)));
+      plus.addEventListener('click', () => {
+        if (bag.add(r.variantId)) track('AddToCart', { content_ids: [r.product.slug], content_name: r.product.name, value: r.product.price, num_items: 1 });
+      });
       plus.disabled = r.quantity >= 5;
       return li;
     }));

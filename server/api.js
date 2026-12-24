@@ -8,7 +8,8 @@ import { PREVIEW_COOKIE, EARLY_COOKIE, TEST_COOKIE, TEST_PRICE, PHASES, viewerSt
 import { timingSafeEqual } from 'node:crypto';
 import { runReminders } from './reminders.js';
 import { listProducts, publicProduct, createProduct, updateProduct } from './products.js';
-import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken, deleteTestOrders, orderByToken, setSafepayTracker, markSafepayPaid, abandonOrder } from './orders.js';
+import { createOrder, lookupOrder, adminOrder, listOrders, updateOrder, dashboard, orderToken, deleteTestOrders, orderByToken, setSafepayTracker, markSafepayPaid, abandonOrder, addOrderEvent } from './orders.js';
+import { sendPurchase } from './meta.js';
 import { safepayConfigured, safepayEnv, startCheckout, trackerStatus, verifyWebhook } from './safepay.js';
 import {
   createBatch, listBatches, batchPieces, batchSheet, batchCsv, publicPiece, adminPiece,
@@ -43,7 +44,7 @@ r.post('/api/orders', async (req) => {
   const base = siteUrl(settings, req);
   const body = await readBody(req);
   if (body.paymentMethod === 'safepay' && !safepayConfigured()) throw bad('Card payment is not available right now. Please choose another method.');
-  const { order, items } = await createOrder(body, settings, { test: v.test });
+  const { order, items } = await createOrder(body, settings, { test: v.test, userAgent: req.headers['user-agent'] });
   const mark = (m) => (v.test ? { ...m, subject: `[TEST] ${m.subject}` } : m);
   // Card or wallet: send the customer to Safepay. Emails go out once the payment is confirmed (return page or webhook).
   if (order.payment_method === 'safepay') {
@@ -260,6 +261,11 @@ r.patch('/api/admin/orders/:id', admin(async (req, { params, admin: a }) => {
   if (changed.status === 'shipped' && before.status !== 'shipped') {
     const settings = await getSettings();
     await sendEmail(orderShipped({ ...before, ...changed }, siteUrl(settings, req)));
+  }
+  if (changed.payment_status === 'paid' && before.payment_status === 'unpaid' && (changed.status || before.status) !== 'cancelled') {
+    const { order, items } = await adminOrder(id);
+    const line = await sendPurchase(order, items, siteUrl(await getSettings(), req)); // never blocks marking the order as paid
+    if (line) await addOrderEvent(id, 'meta', line);
   }
   return adminOrder(id);
 }));

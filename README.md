@@ -97,6 +97,13 @@ until cancelled in the admin; the customer can retry from their order page.
 Built from Safepay's docs and tested against a stand-in (`node scripts/test-safepay.mjs`). Before going live, make one
 sandbox payment: if Safepay shows 100 × the price, set `SAFEPAY_AMOUNT_FACTOR=1`.
 
+### Meta events
+
+`public/js/track.js` sends AddToCart, InitiateCheckout, AddPaymentInfo and Purchase (once per order, event id = order number).
+`/collection?p=<slug>` opens a piece, for ad links. With `META_CAPI_TOKEN` set in Vercel, marking an order as paid in the
+admin also sends a server Purchase with the same id, only within 48 hours of the order: Meta does not match the two copies
+after that and could count the sale twice. The result is written in the order's history. Check with `node scripts/test-meta.mjs`.
+
 ### Test mode
 
 `www.arsh.ltd/test` opens the full shop for testing, whatever the website status. It asks for an admin sign-in first.

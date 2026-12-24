@@ -18,7 +18,7 @@ const tokenOk = (number, t) => {
   return want.length === got.length && timingSafeEqual(want, got);
 };
 
-export async function createOrder(body, settings, { test = false } = {}) {
+export async function createOrder(body, settings, { test = false, userAgent = '' } = {}) {
   if (!settings.shopOpen && !test) throw bad('The shop is not open yet');
   const c = body.customer || {};
   const name = str(c.name, { min: 2, max: 120, name: 'Name' });
@@ -73,9 +73,9 @@ export async function createOrder(body, settings, { test = false } = {}) {
     const seq = (await t.query("SELECT nextval('order_number_seq')::int AS n")).rows[0].n;
     const number = `${test ? 'TEST' : 'ARSH'}-${seq}`;
     const order = (await t.query(`
-      INSERT INTO orders (number, payment_method, name, email, phone, address, certificate_name, notes, subtotal, shipping, total, currency, is_test)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
-    [number, paymentMethod, name, email, phone, JSON.stringify(address), certificateName, notes, subtotal, shipping, subtotal + shipping, settings.currency, test])).rows[0];
+      INSERT INTO orders (number, payment_method, name, email, phone, address, certificate_name, notes, subtotal, shipping, total, currency, is_test, user_agent)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+    [number, paymentMethod, name, email, phone, JSON.stringify(address), certificateName, notes, subtotal, shipping, subtotal + shipping, settings.currency, test, String(userAgent).slice(0, 500)])).rows[0];
     const items = [];
     for (const l of lines) {
       items.push((await t.query(`
@@ -92,7 +92,7 @@ export async function createOrder(body, settings, { test = false } = {}) {
 async function loadOrder(where, params) {
   const order = await one(`SELECT * FROM orders WHERE ${where}`, params);
   if (!order) return null;
-  const items = await all('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [order.id]);
+  const items = await all('SELECT oi.*, p.slug FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = $1 ORDER BY oi.id', [order.id]);
   const pieces = await all(`
     SELECT x.code, x.batch_id, x.seq, x.edition_number, x.order_item_id, x.assigned_at, x.assigned_by, p.edition_size
     FROM pieces x JOIN order_items oi ON oi.id = x.order_item_id JOIN products p ON p.id = x.product_id
@@ -117,7 +117,7 @@ export async function lookupOrder({ number, email, token }, base) {
     address: order.address, subtotal: order.subtotal, shipping: order.shipping, total: order.total, currency: order.currency,
     courier: order.courier, tracking: order.tracking, token: orderToken(order.number),
     items: items.map((i) => ({
-      name: i.name, article: i.article, size: i.size, quantity: i.quantity, unitPrice: i.unit_price,
+      name: i.name, slug: i.slug, article: i.article, size: i.size, quantity: i.quantity, unitPrice: i.unit_price,
       pieces: i.pieces.map((p) => ({ url: pieceUrl(base, p.code), edition: p.edition_number, editionSize: p.edition_size })),
     })),
   };
@@ -243,6 +243,8 @@ export async function updateOrder(id, body, admin) {
     return { before: order, changed: set };
   });
 }
+
+export const addOrderEvent = (id, type, message) => q('INSERT INTO order_events (order_id, type, message, actor) VALUES ($1, $2, $3, $4)', [id, type, message, 'system']);
 
 export async function dashboard() {
   const byStatus = await all('SELECT status, count(*)::int AS n FROM orders WHERE NOT is_test GROUP BY status');

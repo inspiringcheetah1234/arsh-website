@@ -1,5 +1,6 @@
 import { api, money, loadShop, mountBag } from './shop.js';
 import { initGrain } from './sections.js';
+import { trackPurchase } from './track.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -99,6 +100,8 @@ async function show(o) {
   view.append(grid);
   view.hidden = false;
   $('#order-lookup').hidden = true;
+  // Just placed, or just back from Safepay (paid, or still being confirmed). A cancelled card payment is not a purchase.
+  if ((isNew || params.get('payment') === 'pending') && o.number === params.get('n')) trackPurchase(o);
   document.title = `${o.number} — ARSH BY HZK`;
   if (params.get('t')) history.replaceState(null, '', `/order?n=${encodeURIComponent(o.number)}&t=${encodeURIComponent(o.token)}`);
 }

@@ -1,5 +1,6 @@
 import { loadShop, bag, resolve, totals, money, api } from './shop.js';
 import { initGrain } from './sections.js';
+import { track, contents } from './track.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#checkout');
@@ -30,6 +31,9 @@ country.addEventListener('change', onCountry);
 if (shop.dispatch) { $('#sum-dispatch').textContent = `Orders are dispatched on ${shop.dispatch}.`; $('#sum-dispatch').hidden = false; }
 const NO_RATE = 'Shipping outside Pakistan is not priced yet. Please email studio@arsh.ltd and we will help you order.';
 
+let started = false; // InitiateCheckout: once per visit to this page, when there is something to buy
+const paidWith = new Set(); // AddPaymentInfo: once per payment method, so a retry after an error is not counted again
+
 function render() {
   const rows = resolve(shop).filter((r) => r.variant.available);
   const empty = rows.length === 0 || !shop.shopOpen;
@@ -52,6 +56,7 @@ function render() {
   place.disabled = t.shipping === null;
   $('#sum-shipping').textContent = t.shipping === null ? 'On request' : t.shipping ? money(t.shipping, shop.currency) : 'Complimentary';
   $('#sum-total').textContent = money(t.total, shop.currency);
+  if (!started) { started = true; track('InitiateCheckout', { ...contents(rows), value: t.subtotal }); }
   return rows;
 }
 
@@ -89,6 +94,8 @@ form.addEventListener('submit', async (e) => {
   if (!rows.length) return;
   place.disabled = true;
   setStatus('pending', 'Placing your order');
+  const method = v('paymentMethod');
+  if (!paidWith.has(method)) { paidWith.add(method); track('AddPaymentInfo', { ...contents(rows), value: totals(shop, rows, country.value).subtotal, payment_method: method }); }
   try {
     const res = await api('/api/orders', {
       method: 'POST',

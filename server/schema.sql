@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, created_at DESC);
 -- Test orders placed from /test (admin only): never touch stock, kept out of sales figures, can be cleared in one go.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT false;
+-- The browser the order was placed from: Meta requires it on the server copy of a Purchase (server/meta.js).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
 -- Safepay card/wallet payments: the third payment method, and the Safepay session (tracker) behind each such order.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS safepay_tracker TEXT NOT NULL DEFAULT '';
 DO $$ BEGIN

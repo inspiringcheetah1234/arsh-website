@@ -1,6 +1,7 @@
 // The product panel (a native <dialog>): photos, specs, sizes, add to bag. Shared by the home page and /collection.
 import { $ } from './util.js';
 import { bag, money } from './shop.js';
+import { track } from './track.js';
 
 /** Admin descriptions are plain text: the story, then "Details" (one per line), then "Care". Lines still holding an unfilled [blank] are left out. */
 export function parseDescription(text) {
@@ -78,7 +79,7 @@ export function initDetail({ catalogue, copy, scroll, access, drawer }) {
   });
   el.add.addEventListener('click', () => {
     if (!chosen) { el.status.textContent = copy.catalogue.chooseSize; el.sizes.querySelector('input')?.focus(); return; }
-    bag.add(chosen);
+    if (bag.add(chosen)) track('AddToCart', { content_ids: [current.slug], content_name: current.name, value: current.price, num_items: 1 });
     returnTo = null;
     close();
     drawer.open();

@@ -22,6 +22,15 @@ const noScroll = { stop() {}, start() {} };
 const drawer = mountBag({ toggle: $('#bag-toggle') });
 const dialog = initDetail({ catalogue, copy, scroll: noScroll, access: null, drawer });
 
+// /collection?p=<slug> opens that piece; the address follows the open panel. Other parameters (utm_*) stay.
+// Called on the prototype because Meta's script wraps history.replaceState and would count every panel as another PageView.
+function setPiece(slug) {
+  const url = new URL(location.href);
+  if (slug) url.searchParams.set('p', slug); else url.searchParams.delete('p');
+  if (url.href !== location.href) History.prototype.replaceState.call(history, history.state, '', url);
+}
+$('#detail').addEventListener('close', () => setPiece(null));
+
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const priceText = (p) => (shop.locked ? copy.catalogue.lockPrice : p.price != null ? money(p.price, shop.currency) : shop.shopOpen && p.priceSoon ? copy.catalogue.priceSoon : '');
 const sold = (p) => shop.shopOpen && p.variants?.length && !p.variants.some((v) => v.available);
@@ -49,7 +58,10 @@ $('#shop-grid').replaceChildren(...catalogue.items.map((p, i) => {
   if (meta) info.append(el('span', 'card__meta', meta));
   btn.setAttribute('aria-label', `${p.name}${meta ? `, ${meta}` : ''}. Open details`);
   btn.append(media, info);
-  btn.addEventListener('click', () => dialog.open(i, btn));
+  btn.addEventListener('click', () => { setPiece(p.slug); dialog.open(i, btn); });
   li.append(btn);
   return li;
 }));
+
+const linked = catalogue.items.findIndex((p) => p.slug === new URLSearchParams(location.search).get('p'));
+if (linked >= 0) dialog.open(linked, $('#shop-grid').children[linked].querySelector('.card__btn'));
