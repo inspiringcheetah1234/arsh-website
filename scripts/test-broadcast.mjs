@@ -40,4 +40,18 @@ delay = 0; msg.subject = '{name}, 100% yours'; await run('named1');
 const n2 = await sendBroadcast({ ...msg, id: 'named2', dryRun: true }, send, waitlistBroadcast);
 ok('subjects with {name} are recognised too', n2.count === 1 && n2.already === 399, n2);
 ok('waiting list total', (await one('SELECT count(*)::int n FROM waitlist')).n === 400);
+
+// People who have not ordered: buyers are left out; cancelled and test orders do not count as buying.
+const buy = (n, email, status, test) => q(`INSERT INTO orders (number, status, payment_method, name, email, phone, address, certificate_name, subtotal, shipping, total, is_test) VALUES ($1, $2, 'bank', 'P', $3, '0300', '{}', 'P', 1, 0, 1, $4)`, [n, status, email, test]);
+await buy('A1', 'P1@test.local', 'pending', false); await buy('A2', 'p2@test.local', 'cancelled', false); await buy('A3', 'p3@test.local', 'pending', true);
+await q("UPDATE waitlist SET status = 'invited' WHERE email = 'p4@test.local'");
+inbox.clear(); msg.subject = 'What stopped you?'; msg.audience = 'noorder';
+const nd = await sendBroadcast({ ...msg, id: 'noord1', dryRun: true }, send, waitlistBroadcast);
+ok('people who have not ordered: everyone but the buyer', nd.count === 399, nd);
+const few = await sendBroadcast({ ...msg, id: 'noord1', limit: 7 }, send, waitlistBroadcast, isSendLimit);
+ok('a small first batch sends only that many', few.sent + few.failed === 7 && inbox.size === few.sent, few);
+await run('noord2');
+ok('the buyer is never written to, the others once', !inbox.has('p1@test.local') && !inbox.has('P1@test.local') && inbox.has('p2@test.local') && inbox.has('p3@test.local') && inbox.has('p4@test.local') && inbox.size === 398 && [...inbox.values()].every((n) => n === 1), inbox.size);
+const note = waitlistBroadcast({ email: 'a@b.co', name: 'Sara Khan' }, { subject: '{name}, a question', message: 'Hi {name},\n\nHello.\n\nHammad', plain: true });
+ok('personal note: plain words, first name, way out, no design', !note.html && note.subject === 'Sara, a question' && note.text.startsWith('Hi Sara,\n\nHello.\n\nHammad') && /reply and say so/.test(note.text) && !/— ARSH/.test(note.text), note);
 process.exit(bad ? 1 : 0);

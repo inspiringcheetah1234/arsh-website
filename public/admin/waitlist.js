@@ -31,7 +31,9 @@ export async function viewWaitlist(ctx, qs) {
   // ---------------------------------------------------------------- write to the list
   const subjectIn = h('input', { id: 'bc-subject', maxlength: '150', placeholder: 'Subject' });
   const messageIn = h('textarea', { id: 'bc-message', rows: '9', maxlength: '8000', placeholder: 'Write your message. Leave a blank line between paragraphs. Use {name} for their first name.' });
-  const audienceIn = h('select', { id: 'bc-audience' }, h('option', { value: 'waiting' }, 'People still waiting'), h('option', { value: 'all' }, 'Everyone (waiting and invited)'));
+  const audienceIn = h('select', { id: 'bc-audience' }, h('option', { value: 'waiting' }, 'People still waiting'), h('option', { value: 'noorder' }, 'People who have not ordered'), h('option', { value: 'all' }, 'Everyone (waiting and invited)'));
+  const styleIn = h('select', { id: 'bc-style' }, h('option', { value: 'brand' }, 'ARSH design (logo and heading)'), h('option', { value: 'plain' }, 'Personal note (plain text, sign it yourself)'));
+  const maxIn = h('input', { id: 'bc-max', type: 'number', min: '1', step: '1', inputmode: 'numeric', placeholder: 'Everyone' });
   const testIn = h('input', { id: 'bc-test', type: 'email', placeholder: 'Your email, for a test copy' });
   let bcId = null;
   const bcStatus = h('p', { class: 'ui muted', role: 'status', 'aria-live': 'polite' });
@@ -40,9 +42,9 @@ export async function viewWaitlist(ctx, qs) {
   const field = (label, id, el) => h('div', { class: 'f' }, h('label', { for: id }, label), el);
   const composer = h('div', { class: 'card', style: 'margin-bottom:1.5rem;display:none;gap:1rem' },
     h('h2', { class: 'ui' }, 'Email the waitlist'),
-    field('To', 'bc-audience', audienceIn), field('Subject', 'bc-subject', subjectIn), field('Message', 'bc-message', messageIn),
+    field('To', 'bc-audience', audienceIn), field('Style', 'bc-style', styleIn), field('How many to send now (send the same subject again within 7 days for the next ones)', 'bc-max', maxIn), field('Subject', 'bc-subject', subjectIn), field('Message', 'bc-message', messageIn),
     h('div', { class: 'row' }, testIn, testBtn), bcStatus, h('div', { class: 'row' }, sendBtn));
-  const content = () => ({ subject: subjectIn.value.trim(), message: messageIn.value.trim() });
+  const content = () => ({ subject: subjectIn.value.trim(), message: messageIn.value.trim(), plain: styleIn.value === 'plain' });
   testBtn.addEventListener('click', async () => {
     testBtn.disabled = true; bcStatus.textContent = '';
     try {
@@ -55,15 +57,18 @@ export async function viewWaitlist(ctx, qs) {
     const body = { ...content(), audience: audienceIn.value, id };
     sendBtn.disabled = true; bcStatus.textContent = '';
     try {
-      const { count, already } = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, dryRun: true } });
+      const max = maxIn.value.trim() ? Number(maxIn.value) : Infinity;
+      if (max !== Infinity && !(Number.isInteger(max) && max > 0)) { bcStatus.textContent = 'How many to send now must be a whole number, or empty for everyone.'; return; }
+      const { count: all, already } = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, dryRun: true } });
+      const count = Math.min(all, max), later = all - count;
       if (!count) { bcStatus.textContent = already ? `All ${already} people already have this message.` : 'Nobody to send to.'; return; }
-      if (!confirm(`Send "${body.subject}" to ${count} ${count === 1 ? 'person' : 'people'} now?${already ? ` ${already} already got it and will be skipped.` : ''} This cannot be undone.`)) return;
+      if (!confirm(`Send "${body.subject}" to ${count} ${count === 1 ? 'person' : 'people'} now?${already ? ` ${already} already got it and will be skipped.` : ''}${later ? ` ${later} will be left for later.` : ''} This cannot be undone.`)) return;
       let sent = 0, left = count, error = '', limited = false, misses = 0;
       const skip = [];
-      while (left > 0) {
+      while (left > 0 && sent < count) {
         bcStatus.textContent = `Sending… ${sent} of ${count}. Keep this page open.`;
         let r;
-        try { r = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, skip } }); misses = 0; }
+        try { r = await api('/api/admin/waitlist/broadcast', { method: 'POST', body: { ...body, skip, ...(max === Infinity ? {} : { limit: count - sent }) } }); misses = 0; }
         catch (err) { // a slow or dropped call: whoever was sent is recorded, so it is safe to carry on
           if (++misses >= 3) { error = err.message; break; }
           continue;
@@ -73,8 +78,8 @@ export async function viewWaitlist(ctx, qs) {
         if (r.limited) { limited = true; break; }
       }
       const missed = count - sent;
-      if (!missed) bcId = null;
-      bcStatus.textContent = !missed ? `Sent to ${sent} ${sent === 1 ? 'person' : 'people'}.`
+      if (!missed && !later) bcId = null;
+      bcStatus.textContent = !missed ? `Sent to ${sent} ${sent === 1 ? 'person' : 'people'}.${later ? ` ${later} still to go: press Send again when you are ready.` : ''}`
         : limited ? `Sent ${sent} of ${count}, then your email provider stopped it: sending limit reached. Send the same subject again in 24 hours and only the other ${missed} will get it. (${error})`
           : `Sent ${sent} of ${count}. ${missed} not sent${error ? `: ${error}` : ''}. Press Send again to reach only those.`;
       toast(`Emailed ${sent} of ${count}`);

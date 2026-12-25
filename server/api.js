@@ -398,15 +398,17 @@ r.post('/api/admin/waitlist/broadcast', admin(async (req) => {
   const subject = str(b.subject, { min: 3, max: 150, name: 'Subject' });
   const message = str(b.message, { min: 10, max: 8000, name: 'Message' });
   const base = siteUrl(await getSettings(), req);
+  const plain = b.plain === true;
   if (b.test) { // one copy to the address typed in, with sample name
     const to = str(b.to, { min: 3, max: 200, name: 'Test address' }).toLowerCase();
     if (!EMAIL.test(to)) throw bad('Please enter a valid test address');
-    const status = await sendEmail(waitlistBroadcast({ email: to, name: 'Test' }, { subject: `[Test] ${subject}`, message, base }));
+    const status = await sendEmail(waitlistBroadcast({ email: to, name: 'Test' }, { subject: `[Test] ${subject}`, message, base, plain }));
     return { status, to };
   }
   const id = str(b.id, { min: 6, max: 40, name: 'Broadcast id' }).replace(/[^\w-]/g, '');
-  const audience = b.audience === 'all' ? 'all' : 'waiting';
-  return withBulkSender((send) => sendBroadcast({ id, subject, message, audience, base, dryRun: Boolean(b.dryRun), skip: b.skip }, send, waitlistBroadcast, isSendLimit));
+  const audience = ['all', 'noorder'].includes(b.audience) ? b.audience : 'waiting';
+  const limit = Number.isInteger(b.limit) && b.limit > 0 ? Math.min(b.limit, 40) : 40;
+  return withBulkSender((send) => sendBroadcast({ id, subject, message, audience, base, limit, dryRun: Boolean(b.dryRun), skip: b.skip }, send, (entry, mail) => waitlistBroadcast(entry, { ...mail, plain }), isSendLimit));
 }));
 r.post('/api/admin/waitlist/invite', admin(async (req) => {
   const { invited, skipped } = await inviteEntries((await readBody(req)).ids);

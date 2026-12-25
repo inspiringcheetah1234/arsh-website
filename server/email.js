@@ -203,10 +203,12 @@ ${countdownBlock(c)}
 }
 
 /** A message the owner writes in the admin to the whole list. Blank lines make paragraphs; {name} becomes the person's name. */
-export function waitlistBroadcast(entry, { subject, message, base = '' }) {
+export function waitlistBroadcast(entry, { subject, message, base = '', plain = false }) {
   const first = String(entry.name || '').trim().split(/\s+/)[0];
   const fill = (t) => String(t).replace(/\{name\}/gi, first || 'there');
   const paras = fill(message).split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
+  // A personal note: just the words, as if typed by hand. No logo, no heading; the sender signs it in the message.
+  if (plain) return { to: entry.email, subject: fill(subject), text: `${paras.join('\n\n')}\n\n\nYou are getting this because you joined the ARSH waitlist. If you would rather not hear from us, reply and say so.` };
   const html = shell({ base, footer: 'You are receiving this because you joined the ARSH waitlist. Reply to this email to be removed.', preheader: paras[0]?.slice(0, 110) || subject, body:
     `${heading(fill(subject).replace(/^\[Test\]\s*/, ''))}
 ${paras.map((t) => `<p style="margin:0 0 18px">${esc(t).replace(/\n/g, '<br>')}</p>`).join('\n')}

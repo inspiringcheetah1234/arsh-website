@@ -121,8 +121,8 @@
     "already": "You are already on the list. We write once, when it opens.",
     "closedTitle": "The waitlist is now closed.",
     "closedText": "Exclusive access opens on 20 December.",
-    "openTitle": "Early access is open.",
-    "openText": "For waitlist members only. Open any piece and enter the email you joined with to unlock prices and ordering."
+    "openTitle": "The collection is open.",
+    "openText": "Open any piece to choose your size and order."
   },
   "footer": {
     "tag": "Authentic Denim Co.",
@@ -174,7 +174,7 @@
     "letterTitle": "Request access",
     "sealLabel": "Break the wax seal to open the envelope",
     "countdownLabel": "Until early access opens",
-    "countdownOpen": "Early access is open.",
+    "countdownOpen": "The collection is open.",
     "days": "Days",
     "hours": "Hours",
     "minutes": "Minutes",
@@ -183,8 +183,8 @@
     "closedLede": "Exclusive access opens on {date}.",
     "closedNote": "",
     "closedEyebrow": "Waitlist",
-    "openTitle": "Early access is open.",
-    "openLede": "For waitlist members only. Open any piece and enter the email you joined with to unlock prices and ordering.",
+    "openTitle": "The collection is open.",
+    "openLede": "Open any piece to choose your size and order.",
     "openButton": "Enter the collection"
   }
 }

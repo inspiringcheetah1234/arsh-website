@@ -126,16 +126,18 @@ export async function resetWaitlist() {
  * Stops at once when the mail provider says its sending limit is reached (`limited`).
  */
 export async function sendBroadcast({ id, subject, message, audience, base, limit = 40, budget = 18000, dryRun = false, skip = [] }, send, build, isLimit = () => false) {
-  const statuses = audience === 'all' ? ['waiting', 'invited'] : ['waiting'];
+  const statuses = audience === 'waiting' ? ['waiting'] : ['waiting', 'invited'];
+  // 'noorder': everyone on the list who has not bought (cancelled and /test orders do not count as buying).
+  const who = `w.status = ANY($1::text[])${audience === 'noorder' ? " AND NOT EXISTS (SELECT 1 FROM orders o WHERE lower(o.email) = lower(w.email) AND o.status <> 'cancelled' AND NOT o.is_test)" : ''}`;
   const kind = `bc-${id}`;
   const tried = (Array.isArray(skip) ? skip : []).map(Number).filter(Number.isInteger); // failed earlier in this run: not tried again until the next press
   const got = `(EXISTS (SELECT 1 FROM email_events e WHERE e.waitlist_id = w.id AND e.kind = $2)
       OR EXISTS (SELECT 1 FROM email_log l WHERE lower(l.recipient) = lower(w.email) AND l.subject LIKE $3 AND l.status = 'sent' AND l.created_at > now() - interval '7 days'))`;
   const args = [statuses, kind, subject.replace(/[\\%_]/g, '\\$&').replace(/\{name\}/gi, '%')] // {name} differs per person;
   if (dryRun) {
-    return one(`SELECT count(*) FILTER (WHERE NOT ${got})::int AS count, count(*) FILTER (WHERE ${got})::int AS already FROM waitlist w WHERE w.status = ANY($1::text[])`, args);
+    return one(`SELECT count(*) FILTER (WHERE NOT ${got})::int AS count, count(*) FILTER (WHERE ${got})::int AS already FROM waitlist w WHERE ${who}`, args);
   }
-  const where = `w.status = ANY($1::text[]) AND NOT ${got} AND NOT (w.id = ANY($4::int[]))`;
+  const where = `${who} AND NOT ${got} AND NOT (w.id = ANY($4::int[]))`;
   const rows = await all(`SELECT w.* FROM waitlist w WHERE ${where} ORDER BY w.number LIMIT ${Number(limit)}`, [...args, tried]);
   const stopAt = Date.now() + budget;
   const failedIds = [];
